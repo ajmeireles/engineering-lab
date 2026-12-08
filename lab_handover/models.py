@@ -247,7 +247,8 @@ def decisions(items):
     seen = set()
     for item in unique_ids(items, "decision_id"):
         obj(item, ("decision_id", "actor", "role", "decided_at_utc", "scope_ref",
-                   "bound_head_sha", "kind", "status", "supersedes", "evidence_url"))
+                   "bound_head_sha", "kind", "status", "supersedes", "evidence_url"),
+            ("review_id", "finding_id", "finding_disposition"))
         string(item["actor"])
         enum(item["role"], ("Product Owner", "Architect", "Developer", "Reviewer"))
         utc(item["decided_at_utc"])
@@ -271,7 +272,7 @@ def reviews(items):
     for item in unique_ids(items, "review_id"):
         obj(item, ("review_id", "tool_or_surface", "model_identity", "model_identity_status",
                    "role", "reviewed_base_sha", "reviewed_head_sha", "execution_mode",
-                   "verdict", "limitations", "findings"), ("input_refs",))
+                   "verdict", "limitations", "findings"), ("input_refs", "access_mode", "reviewed_at_utc", "execution_refs", "independence_status"))
         string(item["tool_or_surface"])
         string(item["model_identity"])
         enum(item["model_identity_status"], ("verified", "reported", "unknown"))
@@ -284,6 +285,15 @@ def reviews(items):
         strings(item["limitations"])
         if "input_refs" in item:
             strings(item["input_refs"])
+        if "access_mode" in item:
+            enum(item["access_mode"], ("live_read_only", "supplied_package", "mixed", "unknown"))
+        if "reviewed_at_utc" in item:
+            utc(item["reviewed_at_utc"])
+        if "independence_status" in item:
+            enum(item["independence_status"], ("reported", "not_verified"))
+        if "execution_refs" in item:
+            strings(item["execution_refs"])
+            need(bool(item["execution_refs"]) == (item["execution_mode"] != "documentary_only"))
         for finding in unique_ids(item["findings"], "finding_id"):
             obj(finding, ("finding_id", "severity", "file_path", "line_range", "summary",
                           "evidence_ref", "disposition"))
@@ -350,6 +360,8 @@ def metadata(value):
         enum(blocker["status"], ("OPEN", "RESOLVED"))
         need(type(blocker["owner_action_required"]) is bool)
     strings(value["limitations"])
+    from .lifecycle import evaluate
+    evaluate(value)
     return value
 
 

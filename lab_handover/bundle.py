@@ -37,7 +37,7 @@ def zip_decode(raw):
         payloads, total = {}, 0
         with zipfile.ZipFile(io.BytesIO(raw), "r") as archive:
             infos = archive.infolist()
-            m.need(4 <= len(infos) <= m.MAX_ENTRIES + 1, "limit_error")
+            m.need(1 <= len(infos) <= m.MAX_ENTRIES + 1, "limit_error")
             m.inventory([info.orig_filename for info in infos])
             for info in infos:
                 name = info.filename
@@ -83,31 +83,28 @@ def check_payloads(payloads):
     return manifest
 
 
-def verify_data(raw, repo=None, require_git=False):
+def unpack(raw):
     if raw.startswith(framing.MAGIC):
-        payloads = framing.decode(raw)
-    elif raw.startswith(b"PK\x03\x04"):
-        payloads = zip_decode(raw)
-    else:
-        raise m.Invalid("format_error")
-    manifest = check_payloads(payloads)
-    status = "NOT_VERIFIED"
-    if repo is not None:
-        git = Git(repo, manifest["repository"], manifest["git_context"])
-        for entry in manifest["payloads"]:
-            p = entry["provenance"]
-            if p["source_kind"] == "git_object":
-                value, sha, mode = git.blob(p["origin_ref"])
-                m.need(value == payloads[entry["path"]] and sha == p["git_blob_sha"]
-                       and mode == p["git_mode"], "provenance_error")
-        status = "MATCH"
-    else:
-        m.need(not require_git, "provenance_error")
-    # Never trust a status embedded by the package as today's verification.
-    return {"integrity": "PASS", "git_provenance": status,
-            "remote_provenance": "NOT_VERIFIED", "authority": "DOCUMENTARY_ONLY",
-            "manifest_sha256": m.sha256(payloads["manifest.json"]),
-            "payload_count": len(manifest["payloads"])}
+        return framing.decode(raw)
+    if raw.startswith(b"PK\x03\x04"):
+        return zip_decode(raw)
+    raise m.Invalid("format_error")
+
+
+def verify_git(manifest, payloads, repo):
+    git = Git(repo, manifest["repository"], manifest["git_context"])
+    for entry in manifest["payloads"]:
+        p = entry["provenance"]
+        if p["source_kind"] == "git_object":
+            value, sha, mode = git.blob(p["origin_ref"])
+            m.need(value == payloads[entry["path"]] and sha == p["git_blob_sha"]
+                   and mode == p["git_mode"], "provenance_error")
+
+
+def verify_data(raw, repo=None, require_git=False, parents=()):
+    from .delta import resolve, receipt
+    state = resolve(raw, parents, repo, require_git)
+    return receipt(state, repo is not None)
 
 
 def destination(output, git):
@@ -134,13 +131,14 @@ def build(spec_path, repo, output):
     target = destination(output, git)
     manifest, payloads = collect(spec, git, spec_path.parent)
     payloads["manifest.json"] = m.canonical(manifest)
+    result = verify_data(framing.encode(payloads), repo)
+    return publish(payloads, target, result)
+
+
+def publish(payloads, target, result):
     txt, zip_bytes = framing.encode(payloads), zip_encode(payloads)
     m.need(framing.decode(txt) == zip_decode(zip_bytes) == payloads, "integrity_error")
-    check_payloads(payloads)
-    receipt = {"integrity": "PASS", "git_provenance": "MATCH", "remote_provenance": "NOT_VERIFIED",
-               "authority": "DOCUMENTARY_ONLY", "manifest_sha256": m.sha256(payloads["manifest.json"]),
-               "payload_count": len(manifest["payloads"]),
-               "files": {"handover.txt": m.sha256(txt), "handover.zip": m.sha256(zip_bytes)}}
+    receipt = dict(result, files={"handover.txt": m.sha256(txt), "handover.zip": m.sha256(zip_bytes)})
     stage = Path(tempfile.mkdtemp(prefix=".lab-handover-", dir=target.parent))
     try:
         for name, data in (("handover.txt", txt), ("handover.zip", zip_bytes),

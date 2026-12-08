@@ -1,4 +1,4 @@
-# Structured Handover — Issue #8, D2–D3 increment
+# Structured Handover — Issue #8, D2–D4 increment
 
 This is a partial implementation of ADR-030-01-rev1, not a released v0.3.0.
 The trusted starting point is 02491f3a89eb7742c9771c8228fa54134537db6b.
@@ -45,10 +45,9 @@ UTF-8; canonical JSON sorts object keys, compact separators and final LF. Source
 bytes are preserved verbatim. Each payload has byte_length, SHA-256 and
 provenance; Git payloads have blob SHA-1 and Git mode. Source timestamps and
 status claims are documentary, not recomputed into the original manifest.
-Decision/review/test records undergo schema and basic reference checks only.
-Full decision lifecycle, stale-head disposition and delta chain semantics are
-reserved for D4; no authorization engine. The parent package/delta CLI is not
-implemented or accepted in this increment.
+Decision/review/test records undergo schema and lifecycle checks. Receipts
+report derived documentary decision and review state separately from originals.
+No authorization engine. See incremental packages below.
 
 ## Container rules
 
@@ -81,6 +80,47 @@ authenticity. Exit 0 requested checks satisfied; 1 integrity/schema/provenance/I
 failure with sanitized stderr and no success output; 2 CLI misuse. --help lists
 the implemented interface. Do not equate any result to merge approval.
 
+## Incremental packages (D4)
+
+    python3 -m lab_handover delta --spec /tmp/handover-input/spec-next.json --repo /path/to/engineering-lab --parent /tmp/handover-output/handover.txt --out /tmp/handover-delta
+    python3 -m lab_handover verify /tmp/handover-delta/handover.zip --parent /tmp/handover-output/handover.txt --repo /path/to/engineering-lab
+
+Repeat --parent in oldest-to-newest order (full root then preceding deltas).
+The target spec is a complete full-package spec with a fresh package_id, pinned
+target head/tree, explicit inventory and full documentary history. Delta manifest
+uses package_kind=delta and a delta object containing parent ID, SHA-256 of
+actual parent manifest, parent/target head, sequence (1–32), disjoint added,
+modified and deleted records (path, prior/new payload and entry hashes), and
+resulting inventory (path, SHA-256, byte length). Only added/modified payload
+bytes are transmitted; metadata-only entry changes count as modified. Delta
+manifest comes first, any changed brief/policy/handover next, then other paths
+sorted. Trusted base policy and brief are required in reconstructed inventory.
+Unchanged bytes are inherited; no extraction to host. Validate every link and
+all Git payloads if --repo is supplied. Parent digest includes its actual delta
+metadata, not a synthesized full manifest. The same parent can be represented
+by its TXT or ZIP. Wrong root, missing links, wrong sequence, duplicate IDs,
+return to an earlier distinct head, incorrect changes/inventory or extra bytes
+fail. Same-head metadata-only checkpoints are supported. A new full package is
+the fallback after 32 deltas. Replay detection is chain-local, not global state;
+a standalone full package cannot prove it includes all history.
+
+Decisions, reviews and test-evidence records are append-only across links.
+Supersession refers to earlier decision IDs; owner decisions cannot be
+superseded by another role. Conflicting effective records for the same key
+require explicit supersession. Historical approvals are retained with derived
+STALE_HEAD or SUPERSEDED state. Newly appended merge approvals must match the
+target head. A historical stale approval is not automatically reactivated by
+changing the head back (distinct-head revisits are rejected in a chain).
+An approved review_disposition decision identifies review_id, finding_id and
+finding_disposition (RESOLVED, ACCEPTED_WITH_LIMITATIONS or DEFERRED) and binds
+to the reviewed head; reported finding dispositions alone do not prove owner
+acceptance. New delta review records include access_mode, input_refs,
+reviewed_at_utc, execution_refs and independence_status (reported/not_verified).
+Documentary-only reports have empty execution_refs; mixed/independently
+executed reports need evidence references. Review identity, claims and owner
+references are documentary; the tool never verifies real independence or
+confers execution authority. No automatic GitHub or issue changes.
+
 ## Validation and rollback
 
     python3 scripts/validate_framework.py
@@ -89,7 +129,7 @@ the implemented interface. Do not equate any result to merge approval.
 Existing 35 tests and named workflows remain unchanged. The new tests use
 temporary synthetic Git repositories and public-format references. Actual
 Python versions, CI results and limitations are recorded on the issue/PR.
-D4 delta, D5 final documentation/runtime validation, D6 independent exact-head
+D5 final documentation/runtime validation, D6 independent exact-head
 review and D7 owner-authorized integration are separate gates. Before merge,
 abandon the draft if needed; after authorized integration, use a reviewed
 revert PR rather than rewriting main. No release or merge is implied by this file.

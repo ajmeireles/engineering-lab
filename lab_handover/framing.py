@@ -11,13 +11,25 @@ FINAL = b"END_PACKAGE "
 FIRST = ("READ_ME_FIRST.txt", "baseline/AGENTS.md", "baseline/HANDOVER.md", "manifest.json")
 
 
+def is_delta(payloads):
+    raw = payloads.get("manifest.json")
+    if raw is None:
+        return False
+    value = m.parse(raw)
+    return type(value) is dict and value.get("package_kind") == "delta"
+
+
 def order(payloads):
+    if is_delta(payloads):
+        first = ["manifest.json"]
+        first.extend(name for name in FIRST[:-1] if name in payloads)
+        return first + sorted(set(payloads) - set(first))
     m.need(all(name in payloads for name in FIRST), "integrity_error")
     return list(FIRST) + sorted(set(payloads) - set(FIRST))
 
 
 def limits(payloads):
-    m.need(4 <= len(payloads) <= m.MAX_ENTRIES + 1, "limit_error")
+    m.need((1 if is_delta(payloads) else 4) <= len(payloads) <= m.MAX_ENTRIES + 1, "limit_error")
     m.inventory(payloads)
     m.need(all(len(raw) <= m.MAX_FILE for raw in payloads.values()), "limit_error")
     m.need(sum(len(raw) for name, raw in payloads.items() if name != "manifest.json")
