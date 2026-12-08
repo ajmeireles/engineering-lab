@@ -120,7 +120,7 @@ def string(value, nullable=False):
 
 def ident(value):
     string(value)
-    need(value == value.strip() and all(ord(c) >= 32 and ord(c) != 127 for c in value))
+    need(value == value.strip() and all(unicodedata.category(c) not in ("Cc", "Cs") for c in value))
 
 
 def enum(value, options):

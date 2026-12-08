@@ -143,7 +143,7 @@ class HandoverTests(unittest.TestCase):
 
     def test_t03_04_json_rejection(self):
         for raw in (b'{"x":1,"x":2}', b'{"x":NaN}', b'{"x":Infinity}',
-                    b'{"x":1.5}', b'"\ud800"', b'\xef\xbb\xbf{}', b'\xff', b'[' * 65 + b']' * 65,
+                    b'{"x":1.5}', br'"\ud800"', b'\xef\xbb\xbf{}', b'\xff', b'[' * 65 + b']' * 65,
                     b'{"x":' + b'9' * 100 + b'}'):
             with self.subTest(raw=raw[:20]), self.assertRaises(m.Invalid):
                 m.parse(raw)
@@ -246,7 +246,7 @@ class HandoverTests(unittest.TestCase):
             self.assertFalse((self.work / "out").exists())
 
     def test_t03_13_path_rules(self):
-        for value in ("../a", "/a", "a\\b", "a//b", "a/./b", ".git/config", "C:a", "CON", "a."):
+        for value in ("../a", "/a", "a\\b", "a//b", "a/./b", ".git/config", "C:a", "CON", "a.", "a\u0085b", "a\ud800b"):
             with self.subTest(value=value), self.assertRaises(m.Invalid):
                 m.path(value)
         for paths in (["x", "X"], ["a", "a/b"], ["A/x", "a/y"], ["same", "same"]):
