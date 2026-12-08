@@ -38,7 +38,7 @@ class Git:
         self.env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull,
                         GIT_TERMINAL_PROMPT="0", GIT_NO_REPLACE_OBJECTS="1",
                         GIT_NO_LAZY_FETCH="1", GIT_OPTIONAL_LOCKS="0",
-                        GIT_LITERAL_PATHSPECS="1", LC_ALL="C")
+                        GIT_LITERAL_PATHSPECS="1", GIT_ALLOW_PROTOCOL="", LC_ALL="C")
         root = self.run("rev-parse", "--show-toplevel").decode("utf-8").rstrip("\n")
         m.need(Path(root).resolve() == self.root, "provenance_error")
         origin = self.run("config", "--local", "--get", "remote.origin.url").decode("utf-8").rstrip("\n")

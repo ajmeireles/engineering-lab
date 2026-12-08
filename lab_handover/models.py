@@ -60,6 +60,11 @@ def check_values(value):
         need(value is None or type(value) in (bool, int))
 
 
+def bounded_int(value):
+    need(len(value) <= 20, "limit_error")
+    return int(value)
+
+
 def parse(raw):
     need(len(raw) <= MAX_FILE, "limit_error")
     try:
@@ -81,7 +86,7 @@ def parse(raw):
                 need(depth <= MAX_DEPTH, "limit_error")
             elif char in "]}":
                 depth -= 1
-        value = json.loads(text, object_pairs_hook=pairs, parse_constant=reject_constant)
+        value = json.loads(text, object_pairs_hook=pairs, parse_constant=reject_constant, parse_int=bounded_int)
         check_values(value)
         return value
     except (UnicodeError, RecursionError, ValueError) as exc:

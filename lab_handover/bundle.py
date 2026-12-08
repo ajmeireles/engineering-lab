@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import shutil
 import stat
+import struct
 import tempfile
 import zipfile
 
@@ -59,7 +60,7 @@ def zip_decode(raw):
         m.need(zip_encode(payloads) == raw, "zip_error")
         return payloads
     except (zipfile.BadZipFile, zipfile.LargeZipFile, OSError, RuntimeError,
-            NotImplementedError, ValueError, UnicodeError) as exc:
+            NotImplementedError, ValueError, UnicodeError, EOFError, struct.error, OverflowError) as exc:
         if isinstance(exc, m.Invalid):
             raise
         raise m.Invalid("zip_error") from None
