@@ -1,0 +1,27 @@
+name: Framework validation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+jobs:
+  framework:
+    name: Framework structure and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Fetch exact public commit using native git
+        shell: bash
+        env:
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          git init -q .
+          git fetch --no-tags --depth=1 "https://github.com/${GITHUB_REPOSITORY}.git" "$TARGET_SHA"
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$TARGET_SHA"
+          git rev-parse HEAD
+      - name: Validate framework
+        run: python3 scripts/validate_framework.py
+      - name: Run positive and negative tests
+        run: python3 -m unittest discover -s tests -v
