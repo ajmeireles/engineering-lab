@@ -127,6 +127,8 @@ def build(spec_path, repo, output):
     spec_path = Path(spec_path)
     spec = m.spec(m.parse(read_regular(spec_path)))
     meta = spec["manifest"]
+    from .lifecycle import require_new_full
+    require_new_full(meta)
     git = Git(repo, meta["repository"], meta["git_context"])
     target = destination(output, git)
     manifest, payloads = collect(spec, git, spec_path.parent)

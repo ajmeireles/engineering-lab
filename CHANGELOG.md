@@ -9,6 +9,8 @@ Chronological record of material changes. Use commit and PR links for exact prov
 - Preserve the 35 earlier tests and the D2–D4 suite; consult PR #9 for actual exact-head validation, runtime matrix, transfer/recovery and reviewer evidence. No automatic provider orchestration.
 - D5 adds a reproducible local exercise and recovery procedure; see docs/structured-handover.md and Issue #8. Candidate only, not a released version or owner merge authorization.
 
+- D6-R1: reject stale approval reactivation, distinguish incomplete legacy review/test records, require complete new execution evidence and reject future test timestamps; preserve existing tests and add targeted regressions. See Issue #8 for review findings and exact-head evidence.
+
 ## 0.2.0
 - Issue #4 / F3: exact-line structural checks, nonempty canonical policy sections, required literal rules, fixed adapter content and mutation regression tests.
 - F5: trusted base review procedure and CODEOWNERS review-routing metadata; no repository settings or access changes.

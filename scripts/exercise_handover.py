@@ -74,6 +74,7 @@ HEAD_FILES = [
     "tests/test_framework.py",
     "tests/test_handover_delta.py",
     "tests/test_handover_full.py",
+    "tests/test_handover_r1.py",
     "tests/test_lab_tasks.py"
 ]
 

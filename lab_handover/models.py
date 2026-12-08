@@ -354,6 +354,9 @@ def metadata(value):
     decisions(value["decisions"])
     reviews(value["reviews"])
     tests(value["test_evidence"])
+    for record in value["test_evidence"]:
+        if record["executed_at_utc"] is not None:
+            need(record["executed_at_utc"] <= value["created_at_utc"], "test_evidence_error")
     for blocker in unique_ids(value["blockers"], "blocker_id"):
         obj(blocker, ("blocker_id", "summary", "status", "owner_action_required"))
         string(blocker["summary"])

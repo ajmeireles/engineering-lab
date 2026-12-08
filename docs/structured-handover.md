@@ -109,8 +109,11 @@ Supersession refers to earlier decision IDs; owner decisions cannot be
 superseded by another role. Conflicting effective records for the same key
 require explicit supersession. Historical approvals are retained with derived
 STALE_HEAD or SUPERSEDED state. Newly appended merge approvals must match the
-target head. A historical stale approval is not automatically reactivated by
-changing the head back (distinct-head revisits are rejected in a chain).
+target head. A historical stale approval is never reactivated within a verified chain.
+Reject a link that changes an inherited STALE_HEAD decision to APPROVED,
+even on the first encounter of its bound head. A new owner decision must
+explicitly supersede the old one before it can become effective. Distinct-head
+revisits remain rejected. Standalone full roots cannot establish unseen history.
 An approved review_disposition decision identifies review_id, finding_id and
 finding_disposition (RESOLVED, ACCEPTED_WITH_LIMITATIONS or DEFERRED) and binds
 to the reviewed head; reported finding dispositions alone do not prove owner
@@ -121,6 +124,18 @@ executed reports need evidence references. Review identity, claims and owner
 references are documentary; the tool never verifies real independence or
 confers execution authority. No automatic GitHub or issue changes.
 
+D6-R1: new full builds require complete attestations for execution claims;
+newly appended delta reviews require all attestation fields. Existing legacy
+records remain readable with original verdict and reported_execution_mode,
+but incomplete records have attestation INCOMPLETE_LEGACY, effective_verdict
+NOT_VERIFIED and execution_mode not_verified. Complete fields remain documentary,
+not verified reviewer independence. All test evidence timestamps must be at or
+before snapshot creation; new executed evidence must name the tested head SHA.
+Legacy records without a tested head retain reported_state but effective_state
+NOT_VERIFIED. Evidence for earlier heads is historical, not current-head proof.
+Invalid future timestamps are rejected even in old containers; preserve original
+bytes separately as evidence. No schema version or container format change.
+
 ## D5 operational validation and recovery
 
 Run the offline exercise from a trusted checkout containing the exact base,
@@ -130,7 +145,7 @@ This script generates a full package at D4 and a delta at the candidate,
 using the actual lab_handover CLI; it checks both formats, reconstructs the
 target, compares it with a separately built full package, and records hashes.
 It also builds a separate D6 source package with explicitly allowlisted
-22 base and 36 candidate files, plus a review brief; verify inventory drift
+22 base and 37 candidate files, plus a review brief; verify inventory drift
 before use. Attach actual D5 evidence and original approved requirements
 separately before D6. Source package creation is not reviewer execution.
 It is an exercise, not a live approval feed. The generated synthetic brief
@@ -158,7 +173,8 @@ external APIs, secret setup or changing required CI workflows.
     python3 scripts/validate_framework.py
     python3 -m unittest discover -s tests -v
 
-Existing 35 baseline tests and all 41 D2–D4 tests remain unchanged. The new tests use
+Existing 35 baseline tests and all 41 D2–D4 tests remain unchanged. D6-R1 adds
+focused lifecycle and evidence regressions in tests/test_handover_r1.py. The new tests use
 temporary synthetic Git repositories and public-format references. Actual
 Python versions, CI results and limitations are recorded on the issue/PR.
 D5 final documentation/runtime validation, D6 independent exact-head

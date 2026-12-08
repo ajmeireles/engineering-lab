@@ -2,6 +2,34 @@
 from . import models as m
 
 DISPOSITIONS = ("RESOLVED", "ACCEPTED_WITH_LIMITATIONS", "DEFERRED")
+ATTESTATION_FIELDS = ("access_mode", "input_refs", "reviewed_at_utc",
+                      "execution_refs", "independence_status")
+
+
+def complete_review(review):
+    """Completeness of supplied claims, not evidence authenticity."""
+    return (all(k in review for k in ATTESTATION_FIELDS)
+            and bool(review["input_refs"])
+            and (review["execution_mode"] == "documentary_only"
+                 or (review["access_mode"] != "unknown" and bool(review["execution_refs"]))))
+
+
+def require_new_review(review):
+    m.need(complete_review(review), "review_error")
+
+
+def require_new_test(record):
+    if record["state"].startswith("EXECUTED_"):
+        m.need(record.get("head_sha") is not None, "test_evidence_error")
+
+
+def require_new_full(meta):
+    for review in meta["reviews"]:
+        if review["execution_mode"] != "documentary_only":
+            require_new_review(review)
+    for record in meta["test_evidence"]:
+        require_new_test(record)
+
 
 
 def evaluate(meta):
@@ -76,14 +104,31 @@ def evaluate(meta):
             dispositions[fid] = {"reported": finding["disposition"],
                                  "owner_disposition": decision["finding_disposition"] if accepted else "NOT_VERIFIED",
                                  "decision_id": did if accepted else None}
+        complete = complete_review(review)
         review_status[rid] = {"head_status": "CURRENT_HEAD" if
                               review["reviewed_head_sha"] == head and review["reviewed_base_sha"] == base
                               else "HISTORICAL",
-                              "verdict": review["verdict"], "execution_mode": review["execution_mode"],
+                              "verdict": review["verdict"],
+                              "reported_execution_mode": review["execution_mode"],
+                              "execution_mode": review["execution_mode"] if complete else "not_verified",
+                              "effective_verdict": review["verdict"] if complete else "NOT_VERIFIED",
+                              "attestation": "COMPLETE_DOCUMENTARY" if complete else "INCOMPLETE_LEGACY",
                               "model_identity_status": review["model_identity_status"],
                               "independence": "NOT_VERIFIED", "findings": dispositions}
+    test_status = {}
+    for record in meta["test_evidence"]:
+        tested_head = record.get("head_sha")
+        reported = record["state"]
+        sufficient = not reported.startswith("EXECUTED_") or tested_head is not None
+        test_status[record["case_id"]] = {
+            "reported_state": reported,
+            "effective_state": reported if sufficient else "NOT_VERIFIED",
+            "head_sha": tested_head,
+            "head_status": "UNKNOWN" if tested_head is None else (
+                "CURRENT_HEAD" if tested_head == head else "HISTORICAL"),
+            "evidence_status": "DOCUMENTARY_ONLY" if sufficient else "INCOMPLETE_LEGACY"}
     return {"decisions": decision_status, "reviews": review_status,
-            "execution_authority": "NONE"}
+            "test_evidence": test_status, "execution_authority": "NONE"}
 
 
 def transition(parent, target):
@@ -102,9 +147,13 @@ def transition(parent, target):
         if record["kind"] == "merge_authorization" and record["status"] == "APPROVED":
             m.need(head is not None and record["bound_head_sha"] == head, "stale_approval")
     for review in target["reviews"][len(parent["reviews"]):]:
-        m.need(all(k in review for k in ("access_mode", "input_refs", "reviewed_at_utc",
-                                        "execution_refs", "independence_status")), "review_error")
-        m.need(bool(review["input_refs"]) and review["reviewed_at_utc"] >= parent["created_at_utc"],
-               "review_error")
+        require_new_review(review)
+        m.need(review["reviewed_at_utc"] >= parent["created_at_utc"], "review_error")
         m.need(review["reviewed_base_sha"] == target["git_context"]["base_commit_sha"], "review_error")
-    evaluate(target)
+    for record in target["test_evidence"][len(parent["test_evidence"]):]:
+        require_new_test(record)
+    # A previously stale decision cannot become active merely because its bound
+    # head appears for the first time. Reject the link rather than rewrite history.
+    before, after = evaluate(parent)["decisions"], evaluate(target)["decisions"]
+    for did, status in before.items():
+        m.need(not (status == "STALE_HEAD" and after[did] == "APPROVED"), "stale_approval")
