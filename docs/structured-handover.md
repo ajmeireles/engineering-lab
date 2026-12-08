@@ -1,4 +1,4 @@
-# Structured Handover — Issue #8, D2–D4 increment
+# Structured Handover — Issue #8, v0.3.0 candidate
 
 This is a partial implementation of ADR-030-01-rev1, not a released v0.3.0.
 The trusted starting point is 02491f3a89eb7742c9771c8228fa54134537db6b.
@@ -121,12 +121,40 @@ executed reports need evidence references. Review identity, claims and owner
 references are documentary; the tool never verifies real independence or
 confers execution authority. No automatic GitHub or issue changes.
 
+## D5 operational validation and recovery
+
+Run the offline exercise from a trusted checkout containing the exact base,
+accepted D4 head and candidate head. Use a separate owner-controlled output
+directory, never a project working tree. See scripts/exercise_handover.py.
+This script generates a full package at D4 and a delta at the candidate,
+using the actual lab_handover CLI; it checks both formats, reconstructs the
+target, compares it with a separately built full package, and records hashes.
+It is an exercise, not a live approval feed. The generated synthetic brief
+and documentary status are not authority. Transfer the resulting two TXT
+files to a separate assistant session, not the target full comparison file.
+
+Recovery checklist: identify exact root and target heads, parent manifest
+digest and sequence, add/modify/delete inventory, decision history and
+derived receipt, test evidence limitations, and next permitted action.
+Compare against pinned policy and live GitHub Issue #8 / PR #9 if available.
+Report access method, actual verification versus supplied evidence, and
+any mismatch. No writes or merge. A separate session alone does not prove
+memory isolation or different underlying model.
+
+Interpreter matrix: actual Python 3.9.25 (historical compatibility only)
+and an available supported current Python 3.x, with native Git. Print
+interpreter version and exact checkout SHA; run structural validation and
+all unittest methods. Run the operational exercise on the same candidate.
+Record the actual outputs, UTC, environment, package digests and CI URLs
+in Issue #8 / PR #9. Do not label unexecuted tests PASS. Avoid paid runners,
+external APIs, secret setup or changing required CI workflows.
+
 ## Validation and rollback
 
     python3 scripts/validate_framework.py
     python3 -m unittest discover -s tests -v
 
-Existing 35 tests and named workflows remain unchanged. The new tests use
+Existing 35 baseline tests and all 41 D2–D4 tests remain unchanged. The new tests use
 temporary synthetic Git repositories and public-format references. Actual
 Python versions, CI results and limitations are recorded on the issue/PR.
 D5 final documentation/runtime validation, D6 independent exact-head
