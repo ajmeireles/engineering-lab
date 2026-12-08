@@ -1,0 +1,2 @@
+# Copilot repository instructions
+Read AGENTS.md at the repository root for canonical rules, then README.md, HANDOVER.md, CHANGELOG.md and docs/CONTINUITY.md. Apply them to every change. Only generic public-safe synthetic material is allowed. Use a separate branch and PR, preserve history, report real test evidence and never merge or broaden access without owner authorization. If your client cannot load referenced files, report that limitation rather than assuming them. These instructions do not grant permissions.
