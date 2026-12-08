@@ -1,0 +1,21 @@
+name: Framework validation
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  framework:
+    name: Framework structure and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate framework
+        run: python3 scripts/validate_framework.py
+      - name: Run positive and negative tests
+        run: python3 -m unittest discover -s tests -v
