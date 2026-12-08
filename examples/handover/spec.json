@@ -1,0 +1,90 @@
+{
+  "manifest": {
+    "schema_version": 1,
+    "framework_version": "0.2.0",
+    "package_id": "EXAMPLE-008-FULL",
+    "package_kind": "full",
+    "created_at_utc": "2026-12-08T21:30:21Z",
+    "repository": {
+      "provider": "github",
+      "owner": "ajmeireles",
+      "name": "engineering-lab",
+      "url": "https://github.com/ajmeireles/engineering-lab"
+    },
+    "git_context": {
+      "base_commit_sha": "02491f3a89eb7742c9771c8228fa54134537db6b",
+      "head_commit_sha": "02491f3a89eb7742c9771c8228fa54134537db6b",
+      "expected_tree_sha": "c59ae72fca5e14ae57e42a0ad4561a8b3d85e6d4",
+      "local_verification_status": "NOT_VERIFIED",
+      "verified_at_utc": null
+    },
+    "scope": {
+      "issue_or_pr_refs": [
+        "https://github.com/ajmeireles/engineering-lab/issues/8"
+      ],
+      "in_scope": [
+        "Synthetic full-package example"
+      ],
+      "out_of_scope": [
+        "Implementation and integration authority"
+      ],
+      "requirement_ids": [
+        "P03-01",
+        "P03-02",
+        "P03-03"
+      ],
+      "stage": "proposed",
+      "next_permitted_action": "Read-only documentary inspection"
+    },
+    "decisions": [],
+    "reviews": [],
+    "test_evidence": [],
+    "blockers": [],
+    "limitations": [
+      "Example metadata, not current project status or authorization."
+    ]
+  },
+  "sources": [
+    {
+      "path": "READ_ME_FIRST.txt",
+      "kind": "generated_brief",
+      "local_path": "brief.txt",
+      "provenance": {
+        "source_kind": "derived_summary",
+        "origin_ref": "https://github.com/ajmeireles/engineering-lab/issues/8",
+        "retrieved_at_utc": null,
+        "is_excerpt": false
+      }
+    },
+    {
+      "path": "baseline/AGENTS.md",
+      "kind": "governance_doc",
+      "provenance": {
+        "source_kind": "git_object",
+        "origin_ref": "https://github.com/ajmeireles/engineering-lab/blob/02491f3a89eb7742c9771c8228fa54134537db6b/AGENTS.md",
+        "retrieved_at_utc": null,
+        "is_excerpt": false
+      }
+    },
+    {
+      "path": "baseline/HANDOVER.md",
+      "kind": "governance_doc",
+      "provenance": {
+        "source_kind": "git_object",
+        "origin_ref": "https://github.com/ajmeireles/engineering-lab/blob/02491f3a89eb7742c9771c8228fa54134537db6b/HANDOVER.md",
+        "retrieved_at_utc": null,
+        "is_excerpt": false
+      }
+    },
+    {
+      "path": "baseline/README.md",
+      "kind": "git_blob",
+      "provenance": {
+        "source_kind": "git_object",
+        "origin_ref": "https://github.com/ajmeireles/engineering-lab/blob/02491f3a89eb7742c9771c8228fa54134537db6b/README.md",
+        "retrieved_at_utc": null,
+        "is_excerpt": false
+      }
+    }
+  ]
+}
