@@ -16,8 +16,8 @@ REQUIRED = {
     ".github/workflows/framework-validation.yml": ("name: Framework validation",),
     ".github/CODEOWNERS": ("/AGENTS.md @ajmeireles", "/CLAUDE.md @ajmeireles", "/GEMINI.md @ajmeireles", "/HANDOVER.md @ajmeireles", "/CHANGELOG.md @ajmeireles", "/.github/copilot-instructions.md @ajmeireles", "/.github/CODEOWNERS @ajmeireles", "/.github/pull_request_template.md @ajmeireles", "/.github/ISSUE_TEMPLATE/ @ajmeireles", "/.github/workflows/ @ajmeireles", "/scripts/validate_framework.py @ajmeireles", "/tests/ @ajmeireles",),
     "docs/provider-context.md": ("# Provider context compatibility",),
-    "scripts/validate_framework.py": (,),
-    "tests/test_framework.py": (,),
+    "scripts/validate_framework.py": (),
+    "tests/test_framework.py": (),
 }
 
 CRITICAL_POLICY_LINES = (
