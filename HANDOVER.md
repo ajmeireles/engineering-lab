@@ -1,21 +1,26 @@
 # Handover
 
 ## Current baseline
-- Framework version: 0.1.0 (proposed; not released until merged).
+- Framework version: 0.1.0.
 - Scope: generic multi-agent collaboration and repository governance.
-- Baseline main commit: fe96f0fae2a430e1260f5caa8344b5bd621e1ef9.
-- Proposed branch: feat/multi-llm-framework.
-- State: implementation proposed; awaiting CI evidence and Product Owner decision.
+- Determine the current integration state from GitHub: inspect main, the working branch, the associated issue/PR and any release tag. Do not infer release or approval from this file.
+- Session-specific SHA, status, decisions and outstanding work belong in the associated issue or PR.
 
 ## Resume procedure
 1. Inspect the current branch and commit; read AGENTS.md and CHANGELOG.md.
-2. Locate the associated pull request and latest checks; verify the exact head SHA.
+2. Locate the associated issue/PR, if any, and verify the exact baseline, head and latest checks. For completed work, use the merged commit and recorded evidence; for new work, begin from the verified main baseline.
 3. Review scope, evidence, open findings and decisions before editing.
 4. Continue only the authorized task; log new changes and test outcomes.
-5. Keep the PR open until explicit human authorization.
+5. For open PRs, obtain explicit Product Owner merge authorization and satisfy the required checks before integration. Do not reopen completed work without a new reason and authorization.
+
+## Required checks
+- Synthetic smoke check
+- Framework structure and tests
+
+The Product Owner configured both checks in main-protection (recorded in PR #3 with screenshot-based evidence on 2026-12-08). Verify the live ruleset and exact-head results for each future PR; this list does not itself enforce the policy.
 
 ## Known limitations
-Provider-specific files are instructions, not integrations or proof of execution. Independent multi-model review, external runtime compatibility and automated orchestration are not demonstrated by this baseline. No credentials or paid API calls are required.
+Provider-specific files are instructions, not integrations or proof of execution. A documentary independent review and reconstructed tests were reported for PR #3's original reviewed head; consult that PR for the exact scope, conditions and subsequent changes. External runtime compatibility and automated orchestration remain unverified. No credentials or paid API calls are required.
 
 ## Next steps
-Validate framework structure and existing smoke check; record actual results in the PR. Obtain independent review if required by the owner and obtain explicit merge authorization. Later experiments require separately approved scope.
+Consult the current issue or PR and its evidence. For open work, resolve blocking findings, validate the exact head, and obtain explicit merge authorization. For integrated work, use the backlog to propose separately approved changes.
