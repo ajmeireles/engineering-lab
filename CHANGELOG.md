@@ -2,6 +2,12 @@
 
 Chronological record of material changes. Use commit and PR links for exact provenance. Entries describe the contents of the version; verify integration and release status in GitHub rather than inferring it from an entry. Release dates and tags are assigned only after explicit approval.
 
+## 0.2.0
+- Issue #4 / F3: exact-line structural checks, nonempty canonical policy sections, required literal rules, fixed adapter content and mutation regression tests.
+- F5: trusted base review procedure and CODEOWNERS review-routing metadata; no repository settings or access changes.
+- F7: native Claude Code and Gemini CLI imports; native Copilot instructions with explicit canonical policy reference. Provider runtime behavior remains unverified.
+- Preserve the v0.1.0 history and both named CI checks. See the associated PR for exact evidence and integration status.
+
 ## 0.1.0
 - Establish universal role, scope, privacy, cost, evidence and approval rules.
 - Add Claude, Gemini and Copilot instruction adapters.

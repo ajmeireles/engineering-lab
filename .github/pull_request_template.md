@@ -14,6 +14,11 @@ Architect / Developer / Reviewer (identify actual tool or mark not verified)
 | Command or check | Expected | Actual | Status | Evidence URL |
 | --- | --- | --- | --- | --- |
 
+## Trusted governance review (F5)
+- Base-policy SHA and how it was obtained:
+- Governance/adapter/validator/CI changes and explicit scrutiny:
+- Owner review routing and actual enforcement status (do not assume):
+
 ## Review findings and limitations
 
 ## Privacy, cost and regression checks
