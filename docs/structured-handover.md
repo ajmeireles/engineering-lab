@@ -129,6 +129,10 @@ directory, never a project working tree. See scripts/exercise_handover.py.
 This script generates a full package at D4 and a delta at the candidate,
 using the actual lab_handover CLI; it checks both formats, reconstructs the
 target, compares it with a separately built full package, and records hashes.
+It also builds a separate D6 source package with explicitly allowlisted
+22 base and 36 candidate files, plus a review brief; verify inventory drift
+before use. Attach actual D5 evidence and original approved requirements
+separately before D6. Source package creation is not reviewer execution.
 It is an exercise, not a live approval feed. The generated synthetic brief
 and documentary status are not authority. Transfer the resulting two TXT
 files to a separate assistant session, not the target full comparison file.
