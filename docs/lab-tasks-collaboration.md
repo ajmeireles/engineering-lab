@@ -5,8 +5,9 @@ Experiment under framework v0.2.0, not a new framework release. Baseline:
 [Issue #6](https://github.com/ajmeireles/engineering-lab/issues/6) is the
 source of truth for the ADR-006-01 architecture, C01–C04 clarifications,
 owner decisions, checkpoint, test evidence and PR state. Architect: Gemini
-(documentary design); developer: ChatGPT; independent reviewer: Claude
-(planned, subject to free availability). Do not infer completion from this file.
+(documentary design); developer: ChatGPT; independent reviewer: Microsoft Copilot
+(owner-approved substitution for Claude in RH-006-02, free access only).
+Do not infer completion from this file.
 
 ## Run (Python 3.9+, standard library only)
 
