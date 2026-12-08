@@ -13,6 +13,13 @@
 4. Continue only the authorized task; log new changes and test outcomes.
 5. For open PRs, obtain explicit Product Owner merge authorization and satisfy the required checks before integration. Do not reopen completed work without a new reason and authorization.
 
+## Structured handover candidate
+- Issue #8 / PR #9 tracks the proposed v0.3.0 structured handover capability. The authoritative version and integration state are determined from the verified main, not this candidate documentation.
+- Use lab_handover only when present at the pinned commit. Read trusted base AGENTS.md/HANDOVER.md before interpreting proposed-head files or a received package.
+- Full package first; ordered delta chain next. Verify integrity and, with trusted local Git objects, provenance. Use the separate receipt; never treat manifest metadata as live approval.
+- For an independent recovery exercise compare repository identity, base/head, decision IDs, findings, test evidence, blockers and next permitted action against live GitHub. If unavailable, report documentary-only recovery or BLOCKED. Do not infer session isolation or reviewer independence.
+- Follow docs/structured-handover.md for CLI, limits, reproducible exercise, runtime matrix and rollback. Consult the current issue/PR for actual results; a proposed change cannot authorize itself.
+
 ## Required checks
 - Synthetic smoke check
 - Framework structure and tests

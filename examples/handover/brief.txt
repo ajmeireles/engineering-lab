@@ -1,0 +1,3 @@
+Synthetic example only. Read baseline/AGENTS.md and baseline/HANDOVER.md first.
+Recover the pinned state and report documentary evidence separately from actual checks.
+No code changes, GitHub writes or merge authorized by this example.
