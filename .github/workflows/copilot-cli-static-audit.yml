@@ -1,5 +1,6 @@
 # Author: OpenAI ChatGPT GPT-6.2 | Created UTC: 2026-12-10T22:58:49Z
 # Modified: OpenAI ChatGPT GPT-6.2 | UTC: 2026-12-10T23:03:33Z | AUTO-C03/A284
+# Modified: OpenAI ChatGPT GPT-6.2 | UTC: 2026-12-10T23:06:01Z | AUTO-C03 packaged license evidence
 # AUTO-C03 / A282 / Issue #10: static audit of pinned public Copilot CLI package.
 name: Copilot CLI static qualification
 on:
@@ -74,7 +75,8 @@ jobs:
                       h = hashlib.sha256()
                       first = f.read(min(entry.size, 4))
                       h.update(first)
-                      data = first if manifest and entry.size <= 1_000_000 else None
+                      # Modified: OpenAI ChatGPT GPT-6.2 | UTC: 2026-12-10T23:06:01Z | bounded notice evidence
+                      data = first if ((manifest and entry.size <= 1_000_000) or (notice and entry.size <= 16_384)) else None
                       elf = bytearray(first) if first == b'\x7fELF' and entry.size <= 200_000_000 else None
                       notice_git = hashlib.sha1(b'blob '+str(entry.size).encode()+b'\0') if notice else None
                       if notice_git is not None: notice_git.update(first)
@@ -91,7 +93,9 @@ jobs:
                       inventory.update(json.dumps(record, sort_keys=True, ensure_ascii=True).encode()+b'\n')
                       if notice:
                           license_blob = notice_git.hexdigest()
-                          notices.append(dict(record,git_blob_sha=license_blob,**({'pinned_vendor_license_match':license_blob=='4826459a60423f33c3767c3f0b0e1d400d0c0edf'} if name=='package/LICENSE.md' else {})))
+                          notice_record = dict(record,git_blob_sha=license_blob,**({'pinned_vendor_license_match':license_blob=='4826459a60423f33c3767c3f0b0e1d400d0c0edf'} if name=='package/LICENSE.md' else {}))
+                          notice_record['text'] = data.decode('utf-8','replace') if data is not None and len(data)<=16_384 else None
+                          notices.append(notice_record)
                       if first == b'\x7fELF' or p.suffix in ('.node','.so','.wasm'):
                           linkage = elf_linkage(elf) if elf is not None else {'status':'NOT_VERIFIED','reason':'non-ELF or size bound'}
                           natives.append(dict(record,elf_linkage=linkage))
@@ -113,6 +117,7 @@ jobs:
                   verify(path,expected,path.stat().st_size)
                   result=inspect(path)
                   assert result['regular']==3 and len(result['packages'])==len(result['notices'])==len(result['native_candidates'])==1
+                  assert result['notices'][0]['text']=='MIT'
                   try: verify(path,'0'*64,path.stat().st_size)
                   except ValueError: pass
                   else: raise AssertionError('bad hash accepted')
