@@ -1,0 +1,124 @@
+# Author: OpenAI ChatGPT GPT-6.2 | Created UTC: 2026-12-10T22:58:49Z
+# AUTO-C03 / A282 / Issue #10: static audit of pinned public Copilot CLI package.
+name: Copilot CLI static qualification
+on:
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/copilot-cli-static-audit.yml']
+permissions: {}
+jobs:
+  static-audit:
+    if: github.event.pull_request.head.repo.full_name == 'ajmeireles/engineering-lab' && github.event.pull_request.head.ref == 'audit/copilot-cli-static-v1.0.124'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Static archive inspection (no checkout or package execution)
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 -I -S -B - <<'PY'
+          # Author: OpenAI ChatGPT GPT-6.2 | Created UTC: 2026-12-10T22:58:49Z
+          # AUTO-C03 / A282: inspect archive without extraction or execution.
+          import hashlib, io, json, os, re, subprocess, tarfile, tempfile
+          from pathlib import Path, PurePosixPath
+          from datetime import datetime, timezone
+          from urllib.request import Request, urlopen
+          URL = 'https://github.com/github/copilot-cli/releases/download/v1.0.124/github-copilot-1.0.124-linux-x64.tgz'
+          EXPECTED = '70d45cf4c5a45f5c17d6801cc1571059e0446fb3536c5886c1f26f0c11b34458'
+          SIZE = 138928053
+          def emit(kind, value):
+              print(kind + ' ' + json.dumps(value, ensure_ascii=True, sort_keys=True), flush=True)
+          def verify(path, expected, size):
+              if path.stat().st_size != size: raise ValueError('size mismatch')
+              with path.open('rb') as f: actual = hashlib.file_digest(f, 'sha256').hexdigest()
+              if actual != expected: raise ValueError('hash mismatch')
+              return actual
+          def inspect(path):
+              seen, packages, notices, natives = set(), [], [], []
+              total, links, regular = 0, 0, 0
+              inventory = hashlib.sha256()
+              with tarfile.open(path, 'r|gz') as archive:
+                  for entry in archive:
+                      name = entry.name
+                      p = PurePosixPath(name)
+                      if len(name) > 1024 or p.is_absolute() or '..' in p.parts or name in seen:
+                          raise ValueError('unsafe or duplicate archive path')
+                      seen.add(name)
+                      total += entry.size
+                      if len(seen) > 20000 or total > 2_000_000_000 or entry.size < 0:
+                          raise ValueError('archive bounds exceeded')
+                      if entry.issym() or entry.islnk(): links += 1
+                      if not entry.isfile(): continue
+                      regular += 1
+                      manifest = p.name == 'package.json'
+                      notice = p.name.upper().startswith(('LICENSE','LICENCE','NOTICE','COPYING','THIRD-PARTY','THIRD_PARTY'))
+                      f = archive.extractfile(entry)
+                      if f is None: raise ValueError('unreadable member')
+                      h = hashlib.sha256()
+                      first = f.read(min(entry.size, 4))
+                      h.update(first)
+                      data = first if manifest and entry.size <= 1_000_000 else None
+                      read = len(first)
+                      while read < entry.size:
+                          chunk = f.read(min(1024*1024, entry.size-read))
+                          if not chunk: raise ValueError('truncated member')
+                          read += len(chunk); h.update(chunk)
+                          if data is not None: data += chunk
+                      digest = h.hexdigest()
+                      record = {'path':name,'size':entry.size,'sha256':digest}
+                      inventory.update(json.dumps(record, sort_keys=True, ensure_ascii=True).encode()+b'\n')
+                      if notice: notices.append(record)
+                      if first == b'\x7fELF' or p.suffix in ('.node','.so','.wasm'): natives.append(record)
+                      if manifest:
+                          if data is None: raise ValueError('manifest exceeds bound')
+                          obj = json.loads(data)
+                          packages.append(dict(record, name=obj.get('name'), version=obj.get('version'), license=obj.get('license'), dependencies=obj.get('dependencies',{}), optional_dependencies=obj.get('optionalDependencies',{})))
+              if not regular or not packages: raise ValueError('empty inventory or no package manifests')
+              if len(packages)+len(notices)+len(natives)>500: raise ValueError('report exceeds bound')
+              return {'members':len(seen),'regular':regular,'links_not_extracted':links,'declared_bytes':total,'inventory_sha256':inventory.hexdigest(),'packages':packages,'notices':notices,'native_candidates':natives}
+          def selftest():
+              with tempfile.TemporaryDirectory() as d:
+                  path = Path(d)/'fixture.tgz'
+                  data = b'{"name":"fixture","version":"1.0.0","license":"MIT"}'
+                  with tarfile.open(path,'w:gz') as a:
+                      for name, value in [('package/package.json',data),('package/LICENSE',b'MIT'),('package/bin',b'\x7fELFtest')]:
+                          t=tarfile.TarInfo(name); t.size=len(value); a.addfile(t,io.BytesIO(value))
+                  expected=hashlib.sha256(path.read_bytes()).hexdigest()
+                  verify(path,expected,path.stat().st_size)
+                  result=inspect(path)
+                  assert result['regular']==3 and len(result['packages'])==len(result['notices'])==len(result['native_candidates'])==1
+                  try: verify(path,'0'*64,path.stat().st_size)
+                  except ValueError: pass
+                  else: raise AssertionError('bad hash accepted')
+                  with tarfile.open(path,'w:gz') as a:
+                      t=tarfile.TarInfo('../escape'); t.size=1; a.addfile(t,io.BytesIO(b'x'))
+                  try: inspect(path)
+                  except ValueError: pass
+                  else: raise AssertionError('unsafe path accepted')
+              emit('SELFTEST',{'normal':'PASS','wrong_hash':'PASS','unsafe_path':'PASS'})
+          def scan(packages):
+              pairs=sorted({(p['name'],p['version']) for p in packages if isinstance(p['name'],str) and isinstance(p['version'],str) and re.fullmatch(r'[@a-zA-Z0-9_./-]{1,214}',p['name']) and re.fullmatch(r'\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?',p['version'])})
+              if not pairs or len(pairs)>200:
+                  emit('OSV',{'status':'NOT_VERIFIED','reason':'no eligible pairs or query bound exceeded'}); return
+              try:
+                  body=json.dumps({'queries':[{'package':{'ecosystem':'npm','name':n},'version':v} for n,v in pairs]}).encode()
+                  req=Request('https://api.osv.dev/v1/querybatch',data=body,headers={'Content-Type':'application/json'},method='POST')
+                  with urlopen(req,timeout=30) as response: raw=response.read(2_000_001)
+                  if len(raw)>2_000_000: raise ValueError('response too large')
+                  results=json.loads(raw)['results']
+                  if len(results)!=len(pairs): raise ValueError('result count mismatch')
+                  emit('OSV',{'status':'QUERIED_MANIFESTS_ONLY','results':[{'name':n,'version':v,'advisory_ids':[x['id'] for x in r.get('vulns',[])]} for (n,v),r in zip(pairs,results)]})
+              except (OSError,ValueError,KeyError,TypeError) as e:
+                  emit('OSV',{'status':'NOT_VERIFIED','error_type':type(e).__name__})
+          selftest()
+          if os.environ.get('AUDIT_SELFTEST_ONLY') != '1':
+              emit('START',{'utc':datetime.now(timezone.utc).isoformat(),'source':URL,'expected_sha256':EXPECTED,'expected_bytes':SIZE})
+              with tempfile.TemporaryDirectory() as d:
+                  archive=Path(d)/'copilot.tgz'
+                  subprocess.run(['/usr/bin/curl','-q','--fail','--silent','--show-error','--location','--proto','=https','--proto-redir','=https','--connect-timeout','15','--max-time','180','--max-filesize',str(SIZE),'--output',str(archive),URL],check=True,env={'PATH':'/usr/bin:/bin','LANG':'C'})
+                  emit('INTEGRITY',{'sha256':verify(archive,EXPECTED,SIZE),'bytes':SIZE,'status':'PASS'})
+                  result=inspect(archive)
+                  emit('INVENTORY',result)
+                  scan(result['packages'])
+                  emit('DISPOSITION',{'static_collection':'PASS','compiled_dependencies':'NOT_VERIFIED','full_licenses':'NOT_VERIFIED','binary_reachability':'NOT_VERIFIED','B02':'OPEN','inference':'NOT_RUN','archive_extracted':False})
+          PY
