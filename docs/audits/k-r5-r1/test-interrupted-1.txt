@@ -1,0 +1,17 @@
+exact_delta_allowlist_and_offline_lock PASS
+host_timer_normal PASS
+host_timer_expired PASS
+host_timer_install PASS
+host_timer_arm PASS
+host_timer_disarm PASS
+host_timer_restore PASS
+host_timer_rearm PASS
+agent_timer_normal PASS
+agent_timer_expired PASS
+agent_timer_install PASS
+agent_timer_arm PASS
+agent_timer_disarm PASS
+agent_timer_restore PASS
+agent_timer_rearm PASS
+actual_buffered_deny_timeout_and_restore PASS
+HARNESS_FAILURE: StopIteration selecting nested try; candidate unchanged; 16 cases passed before harness failure.
