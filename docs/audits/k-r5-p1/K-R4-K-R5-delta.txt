@@ -1,0 +1,358 @@
+--- K-R4 host
++++ K-R5 host
+@@ -666,12 +666,43 @@
+ }
+ '''.replace('INTERNAL',addr).replace('GITHUB_PIN',github_ip).replace('INDIVIDUAL_PIN',individual_ip)
+ 
++def d316_alarm_scope(seconds, label, ceiling=None):
++    from contextlib import contextmanager
++    import threading
++    @contextmanager
++    def scope():
++        if threading.current_thread() is not threading.main_thread():
++            raise RuntimeError('D316_TIMER_THREAD')
++        if not 0<seconds<=240:
++            raise TimeoutError(label)
++        start=time.monotonic()
++        previous=signal.getsignal(signal.SIGALRM)
++        remaining,interval=signal.getitimer(signal.ITIMER_REAL)
++        if interval or (remaining and not callable(previous)):
++            raise RuntimeError('D316_TIMER_CONFLICT')
++        prior_deadline=start+remaining if remaining else None
++        deadline=min(start+seconds,prior_deadline) if prior_deadline is not None else start+seconds
++        if ceiling is not None: deadline=min(deadline,ceiling)
++        def expire(*_): raise TimeoutError(label)
++        signal.signal(signal.SIGALRM,expire)
++        try:
++            left=deadline-time.monotonic()
++            if left<=0: raise TimeoutError(label)
++            signal.setitimer(signal.ITIMER_REAL,left)
++            yield deadline
++            if time.monotonic()>=deadline: raise TimeoutError(label)
++        finally:
++            signal.setitimer(signal.ITIMER_REAL,0)
++            signal.signal(signal.SIGALRM,previous)
++            if prior_deadline is not None:
++                left=prior_deadline-time.monotonic()
++                if left>0: signal.setitimer(signal.ITIMER_REAL,left)
++    return scope()
++
+ def public_pair(expected=None):
+     # Fresh DNS, official ranges and CA/hostname validation, no credential or target HTTP.
+     q=qualification
+-    def timeout(*_): raise TimeoutError('PUBLIC_QUALIFICATION_TIMEOUT')
+-    previous=signal.signal(signal.SIGALRM,timeout); signal.alarm(75)
+-    try:
++    with d316_alarm_scope(75,'PUBLIC_QUALIFICATION_TIMEOUT'):
+         gh,gh_exp=q['resolve'](HOST); gip=gh['ipv4'][0]; q['fresh'](gh_exp)
+         meta=q['meta_read'](gip); q['fresh'](gh_exp)
+         api=q['ranges'](meta,'api'); cop=q['ranges'](meta,'copilot')
+@@ -686,8 +717,6 @@
+         q['fresh'](gh_exp); q['fresh'](dst_exp)
+         mark('DUAL_PUBLIC_PINS_QUALIFIED '+gip+' '+iip)
+         return (gip,iip),min(gh_exp,dst_exp)
+-    finally:
+-        signal.alarm(0); signal.signal(signal.SIGALRM,previous)
+ 
+ INDIVIDUAL_CLIENT=r"""
+ import sys,socket,ssl,os
+@@ -1424,7 +1453,7 @@
+             raise Blocked('TIME_INVALID') from None
+ 
+     def within_json_depth(text):
+-        depth=0; quoted=False; escaped=False
++        stack=[]; quoted=False; escaped=False
+         for ch in text:
+             if quoted:
+                 if escaped: escaped=False
+@@ -1432,12 +1461,11 @@
+                 elif ch=='"': quoted=False
+             elif ch=='"': quoted=True
+             elif ch in '[{':
+-                depth+=1
+-                if depth>MAX_JSON_DEPTH: return False
++                stack.append(ch)
++                if len(stack)>MAX_JSON_DEPTH: return False
+             elif ch in ']}':
+-                depth-=1
+-                if depth<0: return False
+-        return True
++                if not stack or stack.pop()!=('[' if ch==']' else '{'): return False
++        return not quoted and not escaped and not stack
+ 
+     def reserve(directory_fd, decision, nonce):
+         # Caller-owned, already-open private directory. No path reopening or cleanup.
+@@ -1566,7 +1594,16 @@
+     result={'evidence':'BLOCKED','live_authorized':False,'billing':'PROVIDER_RECONCILIATION_REQUIRED'}
+     try:
+         result['evidence']=d316_signed_evidence_observer(public_keys).check(records,expected,quota,now,artifacts,directory_fd)
+-    except (RuntimeError,ValueError,TypeError,KeyError,OSError,ImportError,OverflowError,RecursionError): pass
++    except ImportError: result['reason']='DEPENDENCY_UNAVAILABLE'
++    except OSError: result['reason']='RESERVATION_IO_OR_REPLAY'
++    except RuntimeError as exc:
++        if exc.args==('SIGNATURE_INVALID',): result['reason']='SIGNATURE_REJECTED'
++        elif exc.args in (('RECORD_WINDOW',),('FINANCE_STALE',)): result['reason']='FRESHNESS_REJECTED'
++        elif exc.args==('REPLAY_DENIED',): result['reason']='REPLAY_REJECTED'
++        elif type(exc).__name__=='Blocked': result['reason']='CONTRACT_REJECTED'
++        else: result['reason']='INTERNAL_ERROR'
++    except (ValueError,OverflowError,RecursionError): result['reason']='INVALID_INPUT'
++    except Exception: result['reason']='INTERNAL_ERROR'
+     return result
+ 
+ def d316_host_collector(login, nonce):
+@@ -1667,6 +1704,16 @@
+     seen.add('D316_GATE_CHALLENGE')
+     return gate_frame('D316_GATE_DENY',nonce,binding)
+ 
++def d316_write_once(stream, payload, deadline):
++    # Binary was already flushed; never buffer credential bytes. A short or
++    # failed raw write is uncertain; close() cannot retry these payload bytes.
++    check(time.monotonic()<deadline,'HOST_PIPE_TIMEOUT')
++    stream.flush()
++    check(time.monotonic()<deadline,'HOST_PIPE_TIMEOUT')
++    written=os.write(stream.fileno(),payload)
++    check(type(written) is int and written==len(payload),'D316_HOST_PARTIAL_WRITE')
++    check(time.monotonic()<deadline,'HOST_PIPE_TIMEOUT')
++
+ def run_instance(login):
+     global prefix,containers,networks,volumes
+     prefix='mllmd315gr5-'+uuid.uuid4().hex[:12]
+@@ -1684,8 +1731,6 @@
+         mark('STATIC_SNI_MODULE_PASS')
+         # Only after offline module preflight: approved public metadata bootstrap.
+         external_attempted=True; pins,pin_exp=public_pair(); target,individual_ip=pins
+-        def bounded_alarm(*_): raise TimeoutError('HOST_PIPE_TIMEOUT')
+-        signal.signal(signal.SIGALRM,bounded_alarm)
+         inside,n=net('internal',True)
+         ip4=[ipaddress.ip_network(x['Subnet']) for x in n['IPAM']['Config'] if ':' not in x['Subnet']]
+         check(len(ip4)==1 and ip4[0].num_addresses>16,'INTERNAL_SUBNET_INVALID'); addr=str(ip4[0].network_address+10)
+@@ -1830,46 +1875,37 @@
+                     check(len({r['id'] for r in data['models']})==len(data['models']) and len({r['id'] for r in data['tiers']})==len(data['tiers']),'MODEL_CATALOG_OUTPUT_INVALID')
+                     mark('MODEL_CATALOG '+json.dumps(data,separators=(',',':'),allow_nan=False)); seen.add('MODEL_CATALOG'); return
+                 if line.startswith(('QUOTA_SNAPSHOT ','QUOTA_AFTER ')):
+-                    tag,raw=line.split(' ',1); check(tag not in seen,'QUOTA_OUTPUT_DUPLICATE'); data=json.loads(raw); check(isinstance(data,dict) and set(data)=={'known','unknownTypeCount'} and type(data['unknownTypeCount']) is int and 0<=data['unknownTypeCount']<=20,'QUOTA_OUTPUT_INVALID')
+-                    check(isinstance(data['known'],dict) and 0<len(data['known'])<=3,'QUOTA_OUTPUT_INVALID')
+-                    nums={'entitlementRequests','usedRequests','remainingPercentage','overage'}; bools={'isUnlimitedEntitlement','overageAllowedWithExhaustedQuota','usageAllowedWithExhaustedQuota'}
+-                    import math
+-                    for k,v in data['known'].items():
+-                        check(k in ('premium_interactions','chat','completions') and isinstance(v,dict) and set(v)==nums|bools|{'resetDate'},'QUOTA_OUTPUT_INVALID')
+-                        for key in nums: check(v[key] is None or (type(v[key]) in (int,float) and math.isfinite(v[key]) and abs(v[key])<=10**12),'QUOTA_OUTPUT_INVALID')
+-                        for key in bools: check(v[key] is None or type(v[key]) is bool,'QUOTA_OUTPUT_INVALID')
+-                        check(v['resetDate'] is None or (isinstance(v['resetDate'],str) and re.fullmatch(r'[0-9TtZz:+.\-]{1,35}',v['resetDate'])),'QUOTA_OUTPUT_INVALID')
+-                    try: d316_observations[tag]=d316_capture_quota(raw)
+-                    except (RuntimeError,ValueError,TypeError,KeyError): mark('D316_QUOTA_OBSERVATION_BLOCKED')
++                    tag,raw=line.split(' ',1); check(tag not in seen,'QUOTA_OUTPUT_DUPLICATE')
++                    try: data,timing=d316_capture_quota(raw)
++                    except (RuntimeError,ValueError,TypeError,KeyError,OverflowError,RecursionError):
++                        raise RuntimeError('D316_QUOTA_OBSERVATION_BLOCKED') from None
++                    d316_observations[tag]=(data,timing)
+                     mark(tag+' '+json.dumps(data,separators=(',',':'),allow_nan=False)); seen.add(tag); return
+                 raise RuntimeError('AGENT_UNEXPECTED_OUTPUT')
+             try:
+                 # The payload is fixed length; the child will signal ready after validating the exact hash.
+-                signal.alarm(75)
+-                try:
++                with d316_alarm_scope(75,'HOST_PIPE_TIMEOUT'):
+                     shutil.copyfileobj(binary_f,proc.stdin,1048576); proc.stdin.flush()
+-                finally: signal.alarm(0)
+                 dl=time.monotonic()+40
+                 while 'READY_FOR_LOCAL_CREDENTIAL' not in seen:
+                     line=next_line(dl); check(line is not None,'AGENT_EXIT_BEFORE_CREDENTIAL'); accepted_line(line)
+                 check({'AGENT_CONTAINMENT_PASS','AGENT_BINARY_INTEGRITY_PASS','PROCESS_GUARD_FIXTURE_PASS'}<=seen,'AGENT_PRECHECK_MISSING')
+                 # A local terminal is required; getpass fallback to echoed input is forbidden.
+                 import termios
+-                signal.alarm(240)
+-                with open('/dev/tty','r',encoding='utf-8') as ttyin, open('/dev/tty','w',encoding='utf-8',buffering=1) as tty:
+-                    check(tty.isatty() and ttyin.isatty(),'LOCAL_TTY_REQUIRED')
+-                    check(proc.poll() is None,'AGENT_EXITED_BEFORE_TOKEN')
+-                    with warnings.catch_warnings():
+-                        warnings.simplefilter('error',getpass.GetPassWarning)
+-                        token=getpass.getpass('PAT temporario (entrada invisivel; reintroduzir se nova instancia): ',stream=tty)
+-                    # Explicitly ensure token format, never print the value.
+-                    check(re.fullmatch(r'github_pat_[A-Za-z0-9_]{20,200}',token) is not None,'PAT_FORMAT_INVALID')
+-                    # Revalidate after operator entry, before the PAT crosses into Docker.
+-                    pins,pin_exp=public_pair(pins); qualification['fresh'](pin_exp)
+-                    check(proc.poll() is None,'AGENT_EXITED_BEFORE_TOKEN')
+-                    credential_sent=True
+-                    proc.stdin.write((token+'\n'+login+'\n'+gate_nonce+'\n').encode('ascii')); proc.stdin.flush(); del token
+-                signal.alarm(0)
++                with d316_alarm_scope(240,'HOST_PIPE_TIMEOUT') as credential_deadline:
++                    with open('/dev/tty','r',encoding='utf-8') as ttyin, open('/dev/tty','w',encoding='utf-8',buffering=1) as tty:
++                        check(tty.isatty() and ttyin.isatty(),'LOCAL_TTY_REQUIRED')
++                        check(proc.poll() is None,'AGENT_EXITED_BEFORE_TOKEN')
++                        with warnings.catch_warnings():
++                            warnings.simplefilter('error',getpass.GetPassWarning)
++                            token=getpass.getpass('PAT temporario (entrada invisivel; reintroduzir se nova instancia): ',stream=tty)
++                        # Explicitly ensure token format, never print the value.
++                        check(re.fullmatch(r'github_pat_[A-Za-z0-9_]{20,200}',token) is not None,'PAT_FORMAT_INVALID')
++                        # Revalidate after operator entry, before the PAT crosses into Docker.
++                        pins,pin_exp=public_pair(pins); qualification['fresh'](pin_exp)
++                        check(proc.poll() is None,'AGENT_EXITED_BEFORE_TOKEN')
++                        credential_sent=True
++                        d316_write_once(proc.stdin,(token+'\n'+login+'\n'+gate_nonce+'\n').encode('ascii'),credential_deadline); del token
+                 dl=time.monotonic()+155
+                 while True:
+                     line=next_line(dl)
+@@ -1886,7 +1922,6 @@
+                 # Final decision is deferred until the last snapshot before cleanup.
+                 raise RuntimeError('D316_LIVE_GATE_BLOCKED')
+             finally:
+-                signal.alarm(0)
+                 if 'token' in locals(): del token
+                 if not proc.stdin.closed: proc.stdin.close()
+                 if proc.poll() is None:
+
+--- K-R4 agent
++++ K-R5 agent
+@@ -211,7 +211,7 @@
+     MAX_JSON_DEPTH = 16
+ 
+     def within_json_depth(text):
+-        depth=0; quoted=False; escaped=False
++        stack=[]; quoted=False; escaped=False
+         for ch in text:
+             if quoted:
+                 if escaped: escaped=False
+@@ -219,12 +219,11 @@
+                 elif ch=='"': quoted=False
+             elif ch=='"': quoted=True
+             elif ch in '[{':
+-                depth+=1
+-                if depth>MAX_JSON_DEPTH: return False
++                stack.append(ch)
++                if len(stack)>MAX_JSON_DEPTH: return False
+             elif ch in ']}':
+-                depth-=1
+-                if depth<0: return False
+-        return True
++                if not stack or stack.pop()!=('[' if ch==']' else '{'): return False
++        return not quoted and not escaped and not stack
+ 
+     class WireTurn:
+         def __init__(self, session, seconds=2, clock=time.monotonic):
+@@ -345,10 +344,11 @@
+             self.need(stdout_eof is True and stderr_eof is True and type(returncode) is int and returncode==0,'CANCEL_CLEANUP_UNCONFIRMED')
+             self.state='finished'
+             return 'D316_CANCEL_ACK_OBSERVED_POLICY_VIOLATION' if self.violation else 'D316_CANCEL_ACK_OBSERVED_NOT_REMOTE_PROOF'
+-    return CancelTrace(session, clock=clock)
++    return CancelTrace(session, prompt_id=3, clock=clock)
+ 
+ def d316_cancel_depth(text):
+-    depth=0; quoted=False; escaped=False
++    MAX_JSON_DEPTH=16
++    stack=[]; quoted=False; escaped=False
+     for ch in text:
+         if quoted:
+             if escaped: escaped=False
+@@ -356,12 +356,11 @@
+             elif ch=='"': quoted=False
+         elif ch=='"': quoted=True
+         elif ch in '[{':
+-            depth+=1
+-            if depth>16: return False
++            stack.append(ch)
++            if len(stack)>MAX_JSON_DEPTH: return False
+         elif ch in ']}':
+-            depth-=1
+-            if depth<0: return False
+-    return True
++            if not stack or stack.pop()!=('[' if ch==']' else '{'): return False
++    return not quoted and not escaped and not stack
+ 
+ def d316_setup_binding(nonce, session, transcript_sha):
+     # Opaque correlation; the host echo is NOT independent evidence or authority.
+@@ -376,7 +375,7 @@
+     # prompt, permission reply, kill, retry or authority. Caller owns cleanup.
+     # Exclusive reader required. Deliberately unreachable from the DENY-only runtime; tested on fixed fixtures.
+     blocked={'classification':'BLOCKED_OBSERVATION','live_authorized':False,'remote_confirmed':False,'billing':'PROVIDER_RECONCILIATION_REQUIRED'}
+-    if type(cancellation) is not bool or type(seconds) not in (int,float) or not 0<seconds<=3: return blocked
++    if type(cancellation) is not bool or type(seconds) not in (int,float) or not 0<seconds<=3: return dict(blocked,reason='INVALID_INPUT')
+     try:
+         wire=d316_turn_observer(session,seconds=seconds)
+         cancel=d316_cancel_observer(session) if cancellation else None
+@@ -421,9 +420,66 @@
+         else:
+             wire.finish(rc);label='D316_ACK_OBSERVED_NOT_AUTHORIZED'
+         return dict(blocked,classification=label)
+-    except Exception:
+-        # Never disclose raw output or exception text; a partial trace cannot pass.
+-        return blocked
++    except (TimeoutError, subprocess.TimeoutExpired):
++        return dict(blocked,reason='TIMEOUT')
++    except OSError:
++        return dict(blocked,reason='IO_FAILURE')
++    except (ValueError,UnicodeError,RecursionError):
++        return dict(blocked,reason='INVALID_JSON_OR_INPUT')
++    except Exception as exc:
++        # Only fixed codes; never return exception text.
++        if type(exc) is RuntimeError and exc.args==('D316_OBSERVATION_TIMEOUT',):
++            reason='TIMEOUT'
++        elif type(exc).__name__=='Blocked' or (type(exc) is RuntimeError and len(exc.args)==1 and type(exc.args[0]) is str and exc.args[0] in ('D316_GATE_BOUNDARY_INVALID','D316_CANCEL_JSON','D316_CANCEL_EOF','D316_CANCEL_OUTPUT','D316_CANCEL_FRAME','D316_CANCEL_DEPTH','D316_CANCEL_TRAILING')):
++            reason='CONTRACT_REJECTED'
++        else: reason='INTERNAL_ERROR'
++        return dict(blocked,reason=reason)
++
++
++def d316_alarm_scope(seconds, label, ceiling=None):
++    from contextlib import contextmanager
++    import threading
++    @contextmanager
++    def scope():
++        if threading.current_thread() is not threading.main_thread():
++            raise RuntimeError('D316_TIMER_THREAD')
++        if not 0<seconds<=240:
++            raise TimeoutError(label)
++        start=time.monotonic()
++        previous=signal.getsignal(signal.SIGALRM)
++        remaining,interval=signal.getitimer(signal.ITIMER_REAL)
++        if interval or (remaining and not callable(previous)):
++            raise RuntimeError('D316_TIMER_CONFLICT')
++        prior_deadline=start+remaining if remaining else None
++        deadline=min(start+seconds,prior_deadline) if prior_deadline is not None else start+seconds
++        if ceiling is not None: deadline=min(deadline,ceiling)
++        def expire(*_): raise TimeoutError(label)
++        signal.signal(signal.SIGALRM,expire)
++        try:
++            left=deadline-time.monotonic()
++            if left<=0: raise TimeoutError(label)
++            signal.setitimer(signal.ITIMER_REAL,left)
++            yield deadline
++            if time.monotonic()>=deadline: raise TimeoutError(label)
++        finally:
++            signal.setitimer(signal.ITIMER_REAL,0)
++            signal.signal(signal.SIGALRM,previous)
++            if prior_deadline is not None:
++                left=prior_deadline-time.monotonic()
++                if left>0: signal.setitimer(signal.ITIMER_REAL,left)
++    return scope()
++
++def d316_read_denial(stream, nonce, binding, deadline):
++    left=min(5,deadline-time.monotonic())
++    if left<=0: raise RuntimeError('D316_GATE_TIMEOUT')
++    try:
++        with d316_alarm_scope(left,'D316_GATE_TIMEOUT',ceiling=deadline) as bounded_deadline:
++            gate_parse(stream.readline(161),'D316_GATE_DENY',nonce,binding)
++            need(time.monotonic()<bounded_deadline,'D316_GATE_TIMEOUT')
++            need(stream.read(1)==b'','D316_GATE_FRAME_INVALID')
++            need(time.monotonic()<deadline,'D316_GATE_TIMEOUT')
++    except TimeoutError:
++        raise RuntimeError('D316_GATE_TIMEOUT') from None
+ 
+ 
+ def gate_boundary(proc,parser,passive,streams,deadline):
+@@ -438,14 +494,7 @@
+     binding=d316_setup_binding(gate_nonce,passive.provisional,getattr(passive,'d316_transcript_sha',None))
+     mark(gate_frame('D316_GATE_CHALLENGE',gate_nonce,binding).decode('ascii').rstrip('\n'))
+     need(time.monotonic()<deadline,'D316_GATE_TIMEOUT')
+-    def expired(*_): raise RuntimeError('D316_GATE_TIMEOUT')
+-    previous=signal.signal(signal.SIGALRM,expired)
+-    signal.alarm(max(1,min(5,int(deadline-time.monotonic()))))
+-    try:
+-        gate_parse(sys.stdin.buffer.readline(161),'D316_GATE_DENY',gate_nonce,binding)
+-        need(sys.stdin.buffer.read(1)==b'','D316_GATE_FRAME_INVALID')
+-    finally:
+-        signal.alarm(0); signal.signal(signal.SIGALRM,previous)
++    d316_read_denial(sys.stdin.buffer,gate_nonce,binding,deadline)
+     need(time.monotonic()<deadline and proc.poll() is None and not select.select(streams,[],[],0)[0],'D316_GATE_BOUNDARY_INVALID')
+     mark('D316_GATE_DENIED')
+     return False
