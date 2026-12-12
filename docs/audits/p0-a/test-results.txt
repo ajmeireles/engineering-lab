@@ -1,0 +1,50 @@
+test_PA01_concurrent_claims (__main__.Cases.test_PA01_concurrent_claims) ... ok
+test_PA01_exclusive_append (__main__.Cases.test_PA01_exclusive_append) ... ok
+test_PA01_reused_nonce_other_decision (__main__.Cases.test_PA01_reused_nonce_other_decision) ... ok
+test_PA01_success_then_same_decision (__main__.Cases.test_PA01_success_then_same_decision) ... ok
+test_PA02_candidate_mismatch (__main__.Cases.test_PA02_candidate_mismatch) ... ok
+test_PA02_duplicate_key (__main__.Cases.test_PA02_duplicate_key) ... ok
+test_PA02_expired (__main__.Cases.test_PA02_expired) ... ok
+test_PA02_expiry_after_reservation (__main__.Cases.test_PA02_expiry_after_reservation) ... ok
+test_PA02_revocation_after_reservation (__main__.Cases.test_PA02_revocation_after_reservation) ... ok
+test_PA02_revoked (__main__.Cases.test_PA02_revoked) ... ok
+test_PA02_same_principal_distinct_keys (__main__.Cases.test_PA02_same_principal_distinct_keys) ... ok
+test_PA02_supplied_root (__main__.Cases.test_PA02_supplied_root) ... ok
+test_PA02_unavailable (__main__.Cases.test_PA02_unavailable) ... ok
+test_PA02_unknown_role (__main__.Cases.test_PA02_unknown_role) ... ok
+test_PA03_abrupt_exit_each_boundary (__main__.Cases.test_PA03_abrupt_exit_each_boundary) ... ok
+test_PA03_dual_failure_latch_survives (__main__.Cases.test_PA03_dual_failure_latch_survives) ... ok
+test_PA03_fork (__main__.Cases.test_PA03_fork) ... ok
+test_PA03_local_append_then_anchor_failure (__main__.Cases.test_PA03_local_append_then_anchor_failure) ... ok
+test_PA03_local_write_failure_before_append (__main__.Cases.test_PA03_local_write_failure_before_append) ... ok
+test_PA03_lost_begin_ack (__main__.Cases.test_PA03_lost_begin_ack) ... ok
+test_PA03_lost_finish_ack (__main__.Cases.test_PA03_lost_finish_ack) ... ok
+test_PA03_lost_possible_send_ack (__main__.Cases.test_PA03_lost_possible_send_ack) ... ok
+test_PA03_lost_reservation_ack (__main__.Cases.test_PA03_lost_reservation_ack) ... ok
+test_PA03_lost_terminal_ack (__main__.Cases.test_PA03_lost_terminal_ack) ... ok
+test_PA03_missing_anchor (__main__.Cases.test_PA03_missing_anchor) ... ok
+test_PA03_orphan_reservation (__main__.Cases.test_PA03_orphan_reservation) ... ok
+test_PA03_partial_record (__main__.Cases.test_PA03_partial_record) ... ok
+test_PA03_restore_snapshot (__main__.Cases.test_PA03_restore_snapshot) ... ok
+test_PA03_stale_checkpoint (__main__.Cases.test_PA03_stale_checkpoint) ... ok
+test_PA03_untrusted_checkpoint (__main__.Cases.test_PA03_untrusted_checkpoint) ... ok
+test_PA04_crash_before_sink (__main__.Cases.test_PA04_crash_before_sink) ... ok
+test_PA04_error (__main__.Cases.test_PA04_error) ... ok
+test_PA04_persist_before_sink (__main__.Cases.test_PA04_persist_before_sink) ... ok
+test_PA04_short (__main__.Cases.test_PA04_short) ... ok
+test_PA04_timeout (__main__.Cases.test_PA04_timeout) ... ok
+test_PA04_unknown (__main__.Cases.test_PA04_unknown) ... ok
+test_PA05_budget_nonzero (__main__.Cases.test_PA05_budget_nonzero) ... ok
+test_PA05_budget_type (__main__.Cases.test_PA05_budget_type) ... ok
+test_PA05_context_binding (__main__.Cases.test_PA05_context_binding) ... ok
+test_PA05_invalid_tag (__main__.Cases.test_PA05_invalid_tag) ... ok
+test_PA05_missing_record (__main__.Cases.test_PA05_missing_record) ... ok
+test_PA05_shared_source (__main__.Cases.test_PA05_shared_source) ... ok
+test_PA05_signed_wrong_claim (__main__.Cases.test_PA05_signed_wrong_claim) ... ok
+test_PA06_exact_baseline_and_offline_lock (__main__.Cases.test_PA06_exact_baseline_and_offline_lock) ... ok
+test_PA06_isolated_mock_only (__main__.Cases.test_PA06_isolated_mock_only) ... ok
+
+----------------------------------------------------------------------
+Ran 45 tests in 0.272s
+
+OK
