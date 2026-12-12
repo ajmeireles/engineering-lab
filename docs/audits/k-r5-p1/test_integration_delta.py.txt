@@ -1,0 +1,60 @@
+"""Additional changed-path tests on exact K-R5 bytes; no historical suites rerun."""
+import ast,contextlib,hashlib,json,os,pathlib,re,signal,sys,tempfile,time
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.serialization import Encoding,PublicFormat
+root=pathlib.Path(__file__).parent
+p=root/'MLLM-D3-16-K-R5-host-draft.sh';raw=p.read_bytes();assert hashlib.sha256(raw).hexdigest()=='6e11f97f36acb78d4595eaa798f9ff8eec2b89257182a93466d2be7f1416fbbd'
+baseline=pathlib.Path(sys.argv[1])/'MLLM-D3-15-K-R6.sh';braw=baseline.read_bytes();assert hashlib.sha256(braw).hexdigest()=='3e285023e69184e6af61f2b6c3c6166822f4593804a69e17a1f44e31dd2e87c8'
+t=ast.parse(raw.decode().split("<<'PY'\n",1)[1].rsplit('\nPY',1)[0]);defs={n.name:n for n in t.body if isinstance(n,ast.FunctionDef)}
+ns=dict(os=os,re=re,json=json,time=time,signal=signal,hashlib=hashlib,mark=lambda x:None,HOST='fixture-github',INDIVIDUAL='fixture-individual')
+names=['check','d316_alarm_scope','public_pair','bounded_attempts','d316_audit_contract','d316_signed_evidence_observer','d316_observe_signed_evidence']
+exec(compile(ast.Module(body=[defs[k] for k in names],type_ignores=[]),'exact-selected-K-R5','exec'),ns)
+count=0
+def case(name,fn):
+ global count
+ fn();count+=1;print(name,'PASS',flush=True)
+def eq(a,b):assert a==b,(a,b)
+# Real public_pair with synthetic resolvers, no DNS or TLS socket calls.
+pins=('192.0.2.1','198.51.100.1');calls=[]
+ns['qualification']={'resolve':lambda host:({'ipv4':[pins[0] if host==ns['HOST'] else pins[1]]},time.monotonic()+30),'fresh':lambda x:None,'meta_read':lambda x:{},'ranges':lambda meta,k:[],'match':lambda a,b:None,'tls_open':lambda host,ip:(calls.append((host,ip)) or contextlib.nullcontext())}
+def pair():
+ old=signal.getsignal(signal.SIGALRM)
+ with ns['d316_alarm_scope'](.5,'PARENT') as deadline:
+  parent=signal.getsignal(signal.SIGALRM);eq(ns['public_pair'](pins)[0],pins);eq(signal.getsignal(signal.SIGALRM),parent);assert 0<signal.getitimer(signal.ITIMER_REAL)[0]<=deadline-time.monotonic()+.002
+ eq(signal.getsignal(signal.SIGALRM),old);eq(signal.getitimer(signal.ITIMER_REAL),(0.,0.));eq(calls,[(ns['INDIVIDUAL'],pins[1])])
+case('actual_public_pair_nested_timer_with_synthetic_resolvers',pair)
+def no_retry():
+ fn=defs['run_instance']; w=next(n for n in ast.walk(fn) if isinstance(n,ast.With) and 'as credential_deadline' in ast.unparse(n.items[0]));body=w.body[0].body
+ idx=next(i for i,n in enumerate(body) if ast.unparse(n).startswith('d316_write_once('));eq(ast.unparse(body[idx-1]),'credential_sent = True')
+ calls=[]
+ def run():calls.append(1);return False,True,True,'D316_HOST_PARTIAL_WRITE'
+ eq(ns['bounded_attempts'](run,lambda x:None),(False,True,True,'D316_HOST_PARTIAL_WRITE'));eq(len(calls),1)
+case('partial_write_marks_possible_send_and_no_attempt_retry',no_retry)
+# Use existing installed cryptography only; transient synthetic key pairs, no persistence.
+roles=('po','review','finance','collector');keys={r:Ed25519PrivateKey.generate() for r in roles};public={r:k.public_key().public_bytes(Encoding.Raw,PublicFormat.Raw) for r,k in keys.items()}
+def canon(o):return json.dumps(o,sort_keys=True,separators=(',',':'),ensure_ascii=True,allow_nan=False).encode('ascii')
+def sha(x):return hashlib.sha256(x).hexdigest()
+arts=dict(baseline=braw,candidate=raw,policy=b'synthetic finance policy',setup=b'synthetic setup',boundary=b'synthetic boundary',containment=b'synthetic containment',identity=b'synthetic identity')
+ctx=dict(run='fixture-run',nonce='1'*64,account='fixture-account',session='fixture-session',baseline_sha=sha(braw),candidate_sha=sha(raw),prompt_sha=sha(b'Responde apenas MLLM-ACK-001'),scope='SYNTHETIC_ONE_PROMPT')
+now='2026-12-12T12:00:10Z';start='2026-12-12T12:00:05Z';end='2026-12-12T12:00:25Z';collected='2026-12-12T12:00:04Z'
+row=dict(entitlementRequests=10,usedRequests=2,remainingPercentage=80,overage=0,isUnlimitedEntitlement=False,overageAllowedWithExhaustedQuota=False,usageAllowedWithExhaustedQuota=False,resetDate=None)
+q=dict(known={k:dict(row) for k in ('chat','completions','premium_interactions')},unknownTypeCount=0)
+payloads=dict(po=dict(decision_ref='fixture-po',max_turns=1,max_extra_cents=0),review=dict(review_ref='fixture-review',reviewed_candidate_sha=ctx['candidate_sha'],verdict='SYNTHETIC_FIXTURE_ONLY'),finance=dict(source_ref='fixture-finance',policy_sha=sha(arts['policy']),extra_charge_limit_cents=0,additional_usage='blocked',observed_at=collected),collector=dict(source_ref='fixture-collector',quota_sha=sha(canon(q)),collected_at=collected,**{k+'_sha':sha(arts[k]) for k in ('setup','boundary','containment','identity')}))
+records={}
+for role in roles:
+ data=canon(dict(version='1',role=role,context=ctx,issued_at=start,expires_at=end,payload=payloads[role]));records[role]=(data,keys[role].sign(b'MLLM/D3.16-K-R3/SYNTHETIC/v1/'+role.encode()+b'\0'+data))
+observe=ns['d316_observe_signed_evidence']
+def test(rec=records,t=now,reason=None,replay=False):
+ with tempfile.TemporaryDirectory() as d:
+  fd=os.open(d,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)
+  try:
+   result=observe(public,rec,ctx,q,t,arts,fd);eq(result['live_authorized'],False);eq(result['billing'],'PROVIDER_RECONCILIATION_REQUIRED');eq(result.get('reason'),reason)
+   if reason: eq(result['evidence'],'BLOCKED');eq(len(list(pathlib.Path(d).iterdir())),0)
+   else: eq(result['evidence'],'SYNTHETIC_SIGNED_EVIDENCE_MATCHED_NOT_AUTHORIZED')
+   if replay:
+    r=observe(public,rec,ctx,q,t,arts,fd);eq(r['evidence'],'BLOCKED');eq(r['reason'],'RESERVATION_IO_OR_REPLAY');eq(r['live_authorized'],False);eq(len(list(pathlib.Path(d).iterdir())),2)
+  finally:os.close(fd)
+case('actual_signed_fixture_success_and_persistent_replay_reason',lambda:test(replay=True))
+case('actual_invalid_signature_reason_no_reservation',lambda:test(rec=dict(records,po=(records['po'][0],b'x'*64)),reason='SIGNATURE_REJECTED'))
+case('actual_expired_record_reason_no_reservation',lambda:test(t=end,reason='FRESHNESS_REJECTED'))
+print(f'D316_K_R5_P1_INTEGRATION_DELTA_{count}_OF_{count}_PASS')
