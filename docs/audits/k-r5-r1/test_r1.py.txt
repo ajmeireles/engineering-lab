@@ -1,0 +1,157 @@
+"""Directed synthetic tests on pinned K-R5/R1; no candidate mainline or external I/O."""
+import ast,copy,getpass,hashlib,io,json,os,pathlib,re,shutil,signal,subprocess,sys,time,types,uuid,warnings
+root=pathlib.Path(__file__).parent
+old=pathlib.Path(sys.argv[1])/'MLLM-D3-16-K-R5-host-draft.sh'
+new=root/'MLLM-D3-16-K-R5-R1-host-draft.sh'
+def read(p,sha):
+ raw=p.read_bytes();assert hashlib.sha256(raw).hexdigest()==sha
+ pre,rest=raw.decode().split("<<'PY'\n",1);h,post=rest.rsplit('\nPY',1);t=ast.parse(h)
+ a=next(n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='AGENT')
+ return t,ast.parse(a),pre,post
+h0,a0,p0,s0=read(old,'6e11f97f36acb78d4595eaa798f9ff8eec2b89257182a93466d2be7f1416fbbd')
+h,a,p,s=read(new,'e25430987c8d5d2a2c3daea28fecb7567eccde13da9b2d7f3927bc026b7a96ec')
+def defs(t):return {n.name:n for n in t.body if isinstance(n,(ast.FunctionDef,ast.ClassDef))}
+def extract(t,names,ns):
+ d=defs(t);exec(compile(ast.Module(body=[d[n] for n in names],type_ignores=[]),'pinned-definitions','exec'),ns);return ns
+count=0
+def case(name,fn):
+ global count
+ fn();count+=1;print(name,'PASS',flush=True)
+def eq(x,y):assert x==y,(x,y)
+def rejects(fn,kind,label):
+ try:fn()
+ except kind as e:eq(e.args,(label,));return
+ raise AssertionError('not blocked')
+def structural():
+ eq((p,s),(p0,s0));subprocess.run(['/bin/bash','-n',str(new)],check=True,env={'PATH':os.defpath})
+ for b,c in ((h0,h),(a0,a)):
+  compile(c,'static','exec');x,y=defs(b),defs(c);eq(set(x),set(y));eq({k for k in x if ast.dump(x[k])!=ast.dump(y[k])},{'d316_alarm_scope'})
+  def top(t):return [ast.dump(n) for n in t.body if not isinstance(n,(ast.FunctionDef,ast.ClassDef)) and not(isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='AGENT')]
+  eq(top(b),top(c))
+ lock=next(n for n in h.body if isinstance(n,ast.Raise) and ast.unparse(n)=="raise SystemExit('D3_16_K_OFFLINE_DRAFT_LIVE_BLOCKED')")
+ assert lock.lineno<defs(h)['run_instance'].lineno
+ assert not any(isinstance(n,ast.Constant) and n.value in ('D316_GATE_ALLOW','session/prompt','session/cancel','session/send') for n in ast.walk(a))
+ eq(ast.unparse(defs(a)['gate_boundary'].body[-1]),'return False')
+case('exact_delta_allowlist_and_offline_lock',structural)
+class Clock:
+ def __init__(self):self.now=100.
+ def monotonic(self):return self.now
+class Signals:
+ SIGALRM=14;ITIMER_REAL=0
+ def __init__(self,c):self.c=c;self.handler=lambda *_:None;self.due=None;self.calls=[];self.fail={}
+ def getsignal(self,_):return self.handler
+ def getitimer(self,_):return (max(0,self.due-self.c.now) if self.due is not None else 0,0)
+ def action(self,k):
+  self.calls.append(k)
+  if self.fail.get(k,0):self.fail[k]-=1;raise OSError('synthetic fault')
+ def signal(self,_,f):self.action('handler');old=self.handler;self.handler=f;return old
+ def setitimer(self,_,seconds):self.action('arm' if seconds else 'disarm');self.due=self.c.now+seconds if seconds else None
+for tag,t in [('host',h),('agent',a)]:
+ def scenario(kind):
+  c=Clock();sig=Signals(c);orig=sig.handler;alarm=extract(t,['d316_alarm_scope'],dict(time=c,signal=sig))['d316_alarm_scope']
+  def run():
+   with alarm(10,'PARENT') as parent:
+    c.now=102.;outer=sig.handler
+    def inner():
+     with alarm(75,'INNER') as bound:
+      eq(bound,parent)
+      if kind=='expired':c.now=111.
+      elif kind=='disarm':sig.fail['disarm']=1
+      elif kind=='restore':sig.fail['handler']=1
+      elif kind=='rearm':sig.fail['arm']=1
+      else:c.now=103.
+    if kind=='install':sig.fail['handler']=1
+    if kind=='arm':sig.fail['arm']=1
+    if kind=='expired':
+     try:inner()
+     except TimeoutError as e:
+      eq(e.args,('D316_OUTER_DEADLINE_EXPIRED',));eq(sig.handler,outer);eq(sig.due,None);raise
+     raise AssertionError('missing parent expiry')
+    if kind in ('install','arm'):
+     rejects(inner,OSError,'synthetic fault');eq(sig.handler,outer);eq(sig.due,parent)
+    elif kind in ('disarm','restore','rearm'):
+     rejects(inner,RuntimeError,'D316_TIMER_RESTORE_FAILED')
+     # Independent cleanup attempted even when the previous operation failed.
+     if kind=='disarm':eq(sig.calls[-2:],['disarm','handler']);eq(sig.handler,outer)
+     if kind=='restore':eq(sig.calls[-2:],['disarm','handler']);eq(sig.due,None)
+     if kind=='rearm':eq(sig.handler,outer);eq(sig.due,None)
+     raise RuntimeError('BLOCKED')
+    else:inner();eq(sig.handler,outer);eq(sig.due,parent)
+  if kind=='expired':rejects(run,TimeoutError,'D316_OUTER_DEADLINE_EXPIRED')
+  elif kind in ('disarm','restore','rearm'):rejects(run,RuntimeError,'BLOCKED')
+  else:run()
+  eq(sig.handler,orig);eq(sig.due,None)
+ for kind in ('normal','expired','install','arm','disarm','restore','rearm'):
+  case(tag+'_timer_'+kind,lambda kind=kind:scenario(kind))
+# Actual signal/anonymous pipe with a synthetic frame; no process spawned.
+def real_timeout():
+ ns=extract(a,['need','gate_frame','gate_parse','d316_alarm_scope','d316_read_denial'],dict(time=time,signal=signal,re=re))
+ original=signal.getsignal(signal.SIGALRM);nonce='a'*64;binding='b'*64;r,w=os.pipe()
+ try:
+  os.write(w,ns['gate_frame']('D316_GATE_DENY',nonce,binding))
+  with os.fdopen(r,'rb') as stream:
+   r=None;rejects(lambda:ns['d316_read_denial'](stream,nonce,binding,time.monotonic()+.05),RuntimeError,'D316_GATE_TIMEOUT')
+ finally:
+  if r is not None:os.close(r)
+  os.close(w)
+ eq(signal.getsignal(signal.SIGALRM),original);eq(signal.getitimer(signal.ITIMER_REAL),(0.,0.))
+case('actual_buffered_deny_timeout_and_restore',real_timeout)
+def real_parent_expiry():
+ ns=extract(h,['d316_alarm_scope'],dict(time=time,signal=signal));alarm=ns['d316_alarm_scope'];original=signal.getsignal(signal.SIGALRM)
+ def run():
+  with alarm(.06,'PARENT'):
+   with alarm(1,'INNER'):time.sleep(.2)
+ rejects(run,TimeoutError,'D316_OUTER_DEADLINE_EXPIRED')
+ eq(signal.getsignal(signal.SIGALRM),original);eq(signal.getitimer(signal.ITIMER_REAL),(0.,0.))
+case('actual_nested_parent_expiry_propagates',real_parent_expiry)
+# Preserve exact inner try, outer exception/finally, return and bounded_attempts.
+# Replace ONLY infrastructure prelude with synthetic state; no Docker/mainline.
+def integrated(mode):
+ r,w=os.pipe();events=[];attempts=[];writes=[];marks=[];payload=b'fixture-binary'
+ class Proc:
+  def __init__(self):self.stdin=os.fdopen(w,'wb');self.rc=None
+  def poll(self):return self.rc
+  def kill(self):events.append('kill');self.rc=-9
+  def wait(self,timeout):events.append('wait');return self.rc
+ proc=Proc()
+ class TTY(io.StringIO):
+  def isatty(self):return True
+ def fake_open(path,*args,**kw):eq(path,'/dev/tty');return TTY()
+ def raw_write(fd,data):
+  writes.append(len(data));eq(fd,w)
+  if mode=='error':raise OSError('fixture write fault')
+  return os.write(fd,data[:3])
+ def next_line(deadline):events.append('next_line');return 'READY_FOR_LOCAL_CREDENTIAL'
+ def fake_d(*args,**kw):
+  assert args[0]=='exec' and args[1]=='fixture-proxy' and args[2]=='/bin/cat';return b'fixture-audit'
+ def cleanup():events.append('remove_all');return True
+ def reconcile(*args):events.append('reconcile');return dict(live_authorized=False,network='NOT_OBSERVED',billing='REQUIRED')
+ def finish(*args):events.append('finish');return dict(live_authorized=False,observation='BLOCKED')
+ ns=dict(os=types.SimpleNamespace(write=raw_write),time=time,signal=signal,uuid=uuid,re=re,json=json,shutil=shutil,warnings=warnings,mark=marks.append,
+  open=fake_open,getpass=types.SimpleNamespace(getpass=lambda *x,**y:'github_'+'pat_'+'x'*24,GetPassWarning=getpass.GetPassWarning),
+  fixture_proc=proc,fixture_binary=io.BytesIO(payload),next_line=next_line,public_pair=lambda pins:(pins,time.monotonic()+60),qualification={'fresh':lambda x:None},
+  obj=lambda *x:{'State':{'Running':False}},d=fake_d,stable_dual=lambda *x:('snap',{},{}),dual_snapshot=lambda *x:'snap',denial_diagnostics=lambda *x:{},
+  remove_all=cleanup,d316_reconcile_observations=reconcile,d316_finish=finish)
+ extract(h,['check','d316_alarm_scope','d316_write_once','bounded_attempts'],ns)
+ fn=copy.deepcopy(defs(h)['run_instance']);outer=next(n for n in fn.body if isinstance(n,ast.Try));inner=next(n for n in ast.walk(outer) if isinstance(n,ast.Try) and isinstance(n.body[0],ast.With) and "d316_alarm_scope(75" in ast.unparse(n.body[0].items[0]))
+ pre=ast.parse("""proc=fixture_proc;binary_f=fixture_binary
+seen={'AGENT_CONTAINMENT_PASS','AGENT_BINARY_INTEGRITY_PASS','PROCESS_GUARD_FIXTURE_PASS'}
+def accepted_line(line):seen.add(line)
+pins=('fixture-a','fixture-b');gate_nonce='fixture-nonce';proxy='fixture-proxy';agent='fixture-agent'
+audit_baseline='fixture-baseline';phase_windows={};config=b'fixture-audit'
+d316_audit_inputs=None;d316_setup_inputs=None;d316_observations={}
+""").body
+ outer.body=pre+[inner];ast.fix_missing_locations(fn)
+ exec(compile(ast.Module(body=[fn],type_ignores=[]),'exact-selected-run-instance-path','exec'),ns)
+ def attempt():attempts.append(1);return ns['run_instance']('fixture-login')
+ try:
+  outcome=ns['bounded_attempts'](attempt,marks.append)
+  eq(outcome,(False,True,True,'D316_HOST_PARTIAL_WRITE' if mode=='short' else 'OSError'))
+  eq(len(attempts),1);eq(len(writes),1);eq(events,['next_line','kill','wait','remove_all','reconcile','finish'])
+  eq(proc.stdin.closed,True);eq(os.read(r,4096),payload+(b'git' if mode=='short' else b''));eq(os.read(r,1),b'')
+  assert 'INFERENCE: NOT_REQUESTED_BY_HARNESS' in marks and not any('REBUILD_AUTHORIZED' in m for m in marks)
+ finally:
+  if not proc.stdin.closed:proc.stdin.close()
+  os.close(r)
+for mode in ('short','error'):case('integrated_write_'+mode+'_cleanup_no_retry',lambda mode=mode:integrated(mode))
+print(f'D316_K_R5_R1_{count}_OF_{count}_PASS')
