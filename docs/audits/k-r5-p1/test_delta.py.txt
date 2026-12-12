@@ -1,0 +1,228 @@
+"""P1 incremental tests, no candidate mainline, external network, Docker or credentials.
+Exact pinned source required before AST extraction. Only named definitions exercised.
+"""
+import ast,copy,hashlib,io,json,os,pathlib,re,select,signal,subprocess,sys,time,types,threading
+from contextlib import contextmanager
+root=pathlib.Path(__file__).parent
+oldpath=pathlib.Path(sys.argv[1])/'MLLM-D3-16-K-R4-host-draft.sh'
+newpath=root/'MLLM-D3-16-K-R5-host-draft.sh'
+OLD='f251935779f6fd2c8ef671f391bc80bd48a367a9dafdb431d808cd286bbdc5da'
+NEW='6e11f97f36acb78d4595eaa798f9ff8eec2b89257182a93466d2be7f1416fbbd'
+def pinned(raw,expected):
+    if hashlib.sha256(raw).hexdigest()!=expected: raise RuntimeError('SOURCE_HASH')
+    return raw.decode('utf-8')
+def trees(path,digest):
+    s=pinned(path.read_bytes(),digest); prefix,rest=s.split("<<'PY'\n",1); host,suffix=rest.rsplit('\nPY',1)
+    t=ast.parse(host); agent=next(n.value.value for n in t.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='AGENT')
+    return t,ast.parse(agent),prefix,suffix
+h0,a0,p0,s0=trees(oldpath,OLD); h,a,p,s=trees(newpath,NEW)
+def named(t):return {n.name:n for n in t.body if isinstance(n,(ast.FunctionDef,ast.ClassDef))}
+def dump(n):return ast.dump(n,include_attributes=False)
+def eq(a,b):assert a==b,(a,b)
+count=0
+names=[]
+def case(name,fn):
+    global count
+    assert name not in names
+    fn(); count+=1;names.append(name);print(name,'PASS',flush=True)
+def rejects(fn,kind,label=None):
+    try:fn()
+    except kind as e:
+        if label is not None:eq(e.args,(label,))
+        return
+    raise AssertionError('not blocked')
+def source_pin():
+    rejects(lambda:pinned(newpath.read_bytes()+b'\n',NEW),RuntimeError,'SOURCE_HASH')
+    rejects(lambda:pinned(oldpath.read_bytes()+b'\n',OLD),RuntimeError,'SOURCE_HASH')
+case('source_hashes_before_ast_and_mutated_byte_rejected',source_pin)
+def scope():
+    eq((p,s),(p0,s0)); compile(h,'host','exec');compile(a,'agent','exec');subprocess.run(['/bin/bash','-n',str(newpath)],check=True,env={'PATH':os.defpath})
+    for before,after,added,changed in [(h0,h,{'d316_alarm_scope','d316_write_once'},{'public_pair','d316_signed_evidence_observer','d316_observe_signed_evidence','run_instance'}),(a0,a,{'d316_alarm_scope','d316_read_denial'},{'d316_turn_observer','d316_cancel_observer','d316_cancel_depth','d316_observe_pipes','gate_boundary'})]:
+        b,c=named(before),named(after);eq(set(c)-set(b),added);eq(set(b)-set(c),set());eq({k for k in b if dump(b[k])!=dump(c[k])},changed)
+        def top(t):return [dump(n) for n in t.body if not isinstance(n,(ast.FunctionDef,ast.ClassDef)) and not(isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='AGENT')]
+        eq(top(before),top(after))
+case('exact_function_allowlist_and_all_top_level_controls_preserved',scope)
+def locks():
+    lock=next(n for n in h.body if isinstance(n,ast.Raise) and ast.unparse(n)=="raise SystemExit('D3_16_K_OFFLINE_DRAFT_LIVE_BLOCKED')")
+    assert lock.lineno<min(n.lineno for n in ast.walk(h) if isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='operator_attestation')
+    assert lock.lineno<named(h)['run_instance'].lineno
+    assert not any(isinstance(n,ast.Constant) and n.value in ('D316_GATE_ALLOW','session/prompt','session/cancel','session/send') for n in ast.walk(a))
+    eq(ast.unparse(named(a)['gate_boundary'].body[-1]),'return False')
+    for name in ('d316_observe_pipes','d316_observe_signed_evidence'):
+        t=a if name=='d316_observe_pipes' else h
+        assert not any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id==name for n in ast.walk(t))
+    # The DENY write and closure stay identical; unchanged P0 reserve and collector.
+    def nested(t,parent,name):return next(n for n in ast.walk(named(t)[parent]) if isinstance(n,ast.FunctionDef) and n.name==name)
+    eq(dump(nested(h0,'run_instance','accept_validated_line').body[0]),dump(nested(h,'run_instance','accept_validated_line').body[0]))
+    eq(dump(nested(h0,'d316_signed_evidence_observer','reserve')),dump(nested(h,'d316_signed_evidence_observer','reserve')))
+    eq(dump(named(h0)['d316_host_collector']),dump(named(h)['d316_host_collector']))
+case('unconditional_lock_deny_only_and_p0_observers_unreachable',locks)
+def extract(tree,keys,namespace):
+    defs=named(tree); assert len(keys)==len(set(keys)); missing=set(keys)-defs.keys()
+    if missing:raise RuntimeError('MISSING_DEFINITION')
+    exec(compile(ast.Module(body=[defs[k] for k in keys],type_ignores=[]),'exact-pinned-definitions','exec'),namespace);return namespace
+base=dict(re=re,json=json,time=time,os=os,signal=signal,hashlib=hashlib,select=select,subprocess=subprocess,sys=sys)
+agent=extract(a,['need','gate_frame','gate_parse','d316_alarm_scope','d316_read_denial','d316_turn_observer','d316_cancel_observer','d316_cancel_depth','d316_setup_binding','d316_observe_pipes','gate_boundary'],dict(base))
+host=extract(h,['check','d316_alarm_scope','d316_write_once','public_pair','d316_audit_contract','d316_capture_quota','d316_observe_signed_evidence'],dict(base))
+case('explicit_missing_definition_fails_before_exec',lambda:rejects(lambda:extract(h,['does_not_exist'],{}),RuntimeError,'MISSING_DEFINITION'))
+# Deterministic fake clock/signal for deadline and restoration semantics.
+class Clock:
+    def __init__(self):self.now=100.
+    def monotonic(self):return self.now
+class Signals:
+    SIGALRM=14;ITIMER_REAL=0
+    def __init__(self,c):self.c=c;self.handler=lambda *_:None;self.due=None;self.interval=0;self.armed=[]
+    def getsignal(self,_):return self.handler
+    def signal(self,_,f):old=self.handler;self.handler=f;return old
+    def getitimer(self,_):return (max(0,self.due-self.c.now) if self.due is not None else 0,self.interval)
+    def setitimer(self,_,seconds):self.armed.append(seconds);self.due=self.c.now+seconds if seconds else None
+for key,tree in [('host',h),('agent',a)]:
+    c=Clock(); sig=Signals(c); orig=sig.handler; ns=extract(tree,['d316_alarm_scope'],dict(time=c,signal=sig)); alarm=ns['d316_alarm_scope']
+    def fractional():
+        with alarm(.2,'LIMIT',ceiling=100.15) as d:
+            eq(d,100.15);assert 0<sig.armed[-1]<.2;c.now=100.1
+        eq(sig.handler,orig);eq(sig.due,None)
+    case(key+'_fractional_ceiling_and_restoration',fractional)
+    def nested():
+        c.now=100.;sig.armed.clear()
+        with alarm(10,'OUTER') as outer:
+            c.now=103.; outer_handler=sig.handler
+            with alarm(75,'INNER') as inner:
+                eq(inner,outer);eq(sig.armed[-1],7.);c.now=105.
+            eq(sig.handler,outer_handler);eq(sig.due,outer);eq(sig.armed[-1],5.)
+        eq(sig.handler,orig);eq(sig.due,None)
+    case(key+'_nested_scope_never_extends_parent',nested)
+    def expires():
+        c.now=100.
+        def run():
+            with alarm(.2,'LIMIT'):c.now=101.
+        rejects(run,TimeoutError,'LIMIT');eq(sig.handler,orig);eq(sig.due,None)
+    case(key+'_expired_scope_restores_and_blocks',expires)
+    def conflict():
+        sig.interval=1
+        def run():
+            with alarm(.2,'LIMIT'):raise AssertionError('unexpected body')
+        try:rejects(run,RuntimeError,'D316_TIMER_CONFLICT');eq(sig.handler,orig)
+        finally:sig.interval=0
+    case(key+'_repeating_timer_rejected',conflict)
+    def wrong_thread():
+        out=[]
+        def run():
+            try:
+                with alarm(.2,'LIMIT'):out.append('unexpected')
+            except RuntimeError as e:out.append(e.args)
+        thread=threading.Thread(target=run);thread.start();thread.join(2);eq(out,[('D316_TIMER_THREAD',)]);assert not thread.is_alive()
+    case(key+'_non_main_thread_rejected',wrong_thread)
+nonce='a'*64; binding='b'*64; reply=agent['gate_frame']('D316_GATE_DENY',nonce,binding)
+def denial(data):return agent['d316_read_denial'](io.BytesIO(data),nonce,binding,time.monotonic()+1)
+case('buffered_deny_with_eof',lambda:eq(denial(reply),None))
+for name,data in [('trailing',reply+b'x'),('partial',reply[:-1]),('wrong_binding',reply.replace(binding.encode(),b'c'*64))]:
+    case('deny_'+name,lambda data=data:rejects(lambda:denial(data),RuntimeError,'D316_GATE_FRAME_INVALID'))
+def real_timeout():
+    original=signal.getsignal(signal.SIGALRM);eq(signal.getitimer(signal.ITIMER_REAL),(0.,0.))
+    r,w=os.pipe()
+    try:
+        # Valid frame but no EOF: read(1) must time out, not assume a complete DENY.
+        os.write(w,reply)
+        with os.fdopen(r,'rb') as stream:
+            r=None;rejects(lambda:agent['d316_read_denial'](stream,nonce,binding,time.monotonic()+.08),RuntimeError,'D316_GATE_TIMEOUT')
+        eq(signal.getsignal(signal.SIGALRM),original);eq(signal.getitimer(signal.ITIMER_REAL),(0.,0.))
+    finally:
+        if r is not None:os.close(r)
+        os.close(w)
+case('real_local_pipe_no_eof_timeout_and_signal_restored',real_timeout)
+def gate_actual():
+    read,write=os.pipe();r2,w2=os.pipe()
+    marks=[];g=dict(agent,sys=types.SimpleNamespace(stdin=types.SimpleNamespace(buffer=io.BytesIO())),gate_nonce=nonce,mark=marks.append)
+    # Function globals are bound at extraction; no execution of mainline.
+    g=extract(a,['gate_boundary'],g); sess='fixture-session';sha='d'*64;bind=agent['d316_setup_binding'](nonce,sess,sha);g['sys'].stdin.buffer=io.BytesIO(agent['gate_frame']('D316_GATE_DENY',nonce,bind))
+    try:
+        eq(g['gate_boundary'](types.SimpleNamespace(poll=lambda:None),types.SimpleNamespace(buf=b''),types.SimpleNamespace(confirmed=True,provisional=sess,d316_transcript_sha=sha),[read,r2],time.monotonic()+1),False)
+        eq(marks[-1],'D316_GATE_DENIED')
+    finally:
+        for fd in (read,write,r2,w2):os.close(fd)
+case('exact_gate_boundary_fixture_returns_false',gate_actual)
+class Sink:
+    def __init__(self):self.flushed=0
+    def flush(self):self.flushed+=1
+    def fileno(self):return 42
+    def write(self,_):raise AssertionError('payload buffered')
+def write_case(ret,expected=None,error=None,expired=False):
+    c=Clock();calls=[];sink=Sink()
+    def write(fd,payload):
+        eq(fd,42);eq(payload,b'fixture-control-bytes');calls.append(1)
+        if error:raise error
+        return ret
+    g=extract(h,['check','d316_write_once'],dict(time=c,os=types.SimpleNamespace(write=write)))
+    f=lambda:g['d316_write_once'](sink,b'fixture-control-bytes',99 if expired else 101)
+    if expected:rejects(f,RuntimeError,expected)
+    elif error:rejects(f,type(error))
+    else:eq(f(),None)
+    eq(len(calls),0 if expired else 1);eq(sink.flushed,0 if expired else 1)
+case('full_raw_write_once',lambda:write_case(len(b'fixture-control-bytes')))
+case('short_raw_write_no_retry',lambda:write_case(2,'D316_HOST_PARTIAL_WRITE'))
+case('boolean_raw_write_rejected',lambda:write_case(True,'D316_HOST_PARTIAL_WRITE'))
+case('raw_write_io_failure_no_retry',lambda:write_case(None,error=OSError('synthetic failure')))
+case('expired_before_write_no_io',lambda:write_case(None,'HOST_PIPE_TIMEOUT',expired=True))
+# Test all three actual lexical helpers, extracted as definitions with explicit constant.
+for prefix,tree,outer in [('wire',a,'d316_turn_observer'),('evidence',h,'d316_signed_evidence_observer')]:
+    node=next(n for n in ast.walk(named(tree)[outer]) if isinstance(n,ast.FunctionDef) and n.name=='within_json_depth'); ns={'MAX_JSON_DEPTH':16};exec(compile(ast.Module(body=[node],type_ignores=[]),'exact-lexical-helper','exec'),ns)
+    checker=ns['within_json_depth']
+    case(prefix+'_lexical_valid_nested_and_escaped',lambda checker=checker:eq(checker(r'{"a":["a\"b",{"c":0}]}'),True))
+    case(prefix+'_lexical_reject_mismatch_and_unclosed',lambda checker=checker:[eq(checker(v),False) for v in ('"abc','{"a":1','[}', '"a\\', '['*17+'0'+']'*17)])
+checker=agent['d316_cancel_depth']
+case('cancel_lexical_exact_depth_limit',lambda:(eq(checker('['*16+'0'+']'*16),True),eq(checker('['*17+'0'+']'*17),False)))
+case('cancel_lexical_reject_unclosed_and_mismatched',lambda:[eq(checker(v),False) for v in ('"abc','{"a":1','[}', '"a\\')])
+def cancel_id(v,want):
+    c=agent['d316_cancel_observer']('fixture-session');c.begin();msg={'jsonrpc':'2.0','id':v,'result':{'stopReason':'cancelled'}}
+    if want:c.observe(msg);eq(c.state,'acknowledged')
+    else:rejects(lambda:c.observe(msg),RuntimeError,'CANCEL_CORRELATION')
+for name,v,want in [('fixed_id',3,True),('bool',True,False),('other_id',7,False),('string_id','3',False)]:case('cancel_'+name,lambda v=v,want=want:cancel_id(v,want))
+case('setup_id_grammar_not_expanded',lambda:rejects(lambda:agent['d316_setup_binding'](nonce,'a:b','d'*64),RuntimeError,'D316_GATE_BOUNDARY_INVALID'))
+row=dict(entitlementRequests=10,usedRequests=2,remainingPercentage=80,overage=0,isUnlimitedEntitlement=False,overageAllowedWithExhaustedQuota=False,usageAllowedWithExhaustedQuota=False,resetDate='2026-12-31T00:00:00Z')
+q={'known':{k:dict(row) for k in ('chat','completions','premium_interactions')},'unknownTypeCount':0}
+def quota(obj):return host['d316_capture_quota'](json.dumps(obj),clock=lambda:'2026-12-12T19:00:00Z')
+case('canonical_quota_valid',lambda:eq(quota(q)[0],q))
+for name,date in [('calendar','2026-02-30T00:00:00Z'),('unknown_offset','2026-12-31T00:00:00-00:00'),('invalid_offset','2026-12-31T00:00:00+02:99'),('nonsensical','0000-00-00')]:
+    def bad_quota(date=date):
+        x=copy.deepcopy(q);x['known']['chat']['resetDate']=date;rejects(lambda:quota(x),RuntimeError)
+    case('quota_'+name,bad_quota)
+case('quota_duplicate_key_blocked',lambda:rejects(lambda:host['d316_capture_quota']('{"known":{},"known":{},"unknownTypeCount":0}'),RuntimeError,'D316_QUOTA_DUPLICATE_KEY'))
+def marker_guard():
+    node=next(n for n in ast.walk(named(h)['run_instance']) if isinstance(n,ast.If) and ast.unparse(n.test)=="line.startswith(('QUOTA_SNAPSHOT ', 'QUOTA_AFTER '))")
+    # Execute exact branch body as synthetic function, with closure variables provided.
+    f=ast.FunctionDef(name='quota_branch',args=ast.arguments(posonlyargs=[],args=[ast.arg(arg='line')],kwonlyargs=[],kw_defaults=[],defaults=[]),body=node.body,decorator_list=[]);ast.fix_missing_locations(f)
+    marks=[];obs={};seen=set();g=dict(host,mark=marks.append,d316_observations=obs,seen=seen)
+    g['d316_capture_quota']=lambda raw:host['d316_capture_quota'](raw,clock=lambda:'2026-12-12T19:00:00Z')
+    exec(compile(ast.Module(body=[f],type_ignores=[]),'exact-quota-branch','exec'),g)
+    bad=copy.deepcopy(q);bad['known']['chat']['resetDate']='2026-02-30T00:00:00Z'
+    rejects(lambda:g['quota_branch']('QUOTA_SNAPSHOT '+json.dumps(bad)),RuntimeError,'D316_QUOTA_OBSERVATION_BLOCKED');eq((marks,obs,seen),([],{ },set()))
+    g['quota_branch']('QUOTA_SNAPSHOT '+json.dumps(q));eq(seen,{'QUOTA_SNAPSHOT'});assert len(marks)==1 and obs['QUOTA_SNAPSHOT'][0]==q
+case('quota_marker_only_after_canonical_validation',marker_guard)
+# Actual observer on anonymous local pipes; no subprocess or network required.
+class Proc:
+    def __init__(self,stdout,stderr,rc=0):self.stdout=stdout;self.stderr=stderr;self.rc=rc
+    def wait(self,timeout):return self.rc
+
+def observe(payload,expect,reason=None):
+    r,w=os.pipe();r2,w2=os.pipe()
+    try:
+        os.write(w,payload);os.close(w);w=None;os.close(w2);w2=None
+        with os.fdopen(r,'rb') as s,os.fdopen(r2,'rb') as err:
+            r=r2=None; result=agent['d316_observe_pipes'](Proc(s,err),'fixture-session',cancellation=True)
+        eq(result['classification'],expect);eq(result.get('reason'),reason);eq(result['live_authorized'],False);eq(result['remote_confirmed'],False);eq(result['billing'],'PROVIDER_RECONCILIATION_REQUIRED')
+    finally:
+        for fd in (r,w,r2,w2):
+            if fd is not None:os.close(fd)
+case('actual_observer_cancel_ack_not_remote_proof',lambda:observe(b'{"jsonrpc":"2.0","id":3,"result":{"stopReason":"cancelled"}}\n','D316_CANCEL_ACK_OBSERVED_NOT_REMOTE_PROOF'))
+case('actual_observer_malformed_json_diagnostic',lambda:observe(b'{"bad":}\n','BLOCKED_OBSERVATION','INVALID_JSON_OR_INPUT'))
+case('actual_observer_bad_correlation_diagnostic',lambda:observe(b'{"jsonrpc":"2.0","id":7,"result":{"stopReason":"cancelled"}}\n','BLOCKED_OBSERVATION','CONTRACT_REJECTED'))
+def observer_error(error,reason):
+    def bad(*a,**kw):raise error
+    g=extract(a,['d316_observe_pipes'],dict(base,d316_turn_observer=bad));result=g['d316_observe_pipes'](None,'fixture-session');eq(result['reason'],reason);eq(result['live_authorized'],False);eq(result['remote_confirmed'],False);assert 'fixture-secret-marker' not in repr(result)
+for name,error,reason in [('io',OSError('fixture-secret-marker'),'IO_FAILURE'),('timeout',TimeoutError('fixture-secret-marker'),'TIMEOUT'),('internal',AttributeError('fixture-secret-marker'),'INTERNAL_ERROR'),('unknown_runtime',RuntimeError('fixture-secret-marker'),'INTERNAL_ERROR')]:case('pipe_reason_'+name,lambda error=error,reason=reason:observer_error(error,reason))
+def evidence_error(error,reason):
+    def bad(*a,**kw):raise error
+    g=extract(h,['d316_observe_signed_evidence'],dict(d316_signed_evidence_observer=bad));result=g['d316_observe_signed_evidence'](None,None,None,None,None,None,None);eq(result['evidence'],'BLOCKED');eq(result['reason'],reason);eq(result['live_authorized'],False);eq(result['billing'],'PROVIDER_RECONCILIATION_REQUIRED');assert 'fixture-secret-marker' not in repr(result)
+for name,error,reason in [('signature',RuntimeError('SIGNATURE_INVALID'),'SIGNATURE_REJECTED'),('expiry',RuntimeError('RECORD_WINDOW'),'FRESHNESS_REJECTED'),('replay',RuntimeError('REPLAY_DENIED'),'REPLAY_REJECTED'),('io',OSError('fixture-secret-marker'),'RESERVATION_IO_OR_REPLAY'),('dependency',ImportError('fixture-secret-marker'),'DEPENDENCY_UNAVAILABLE'),('internal',AttributeError('fixture-secret-marker'),'INTERNAL_ERROR')]:case('evidence_reason_'+name,lambda error=error,reason=reason:evidence_error(error,reason))
+print(f'D316_K_R5_P1_DELTA_{count}_OF_{count}_PASS')
