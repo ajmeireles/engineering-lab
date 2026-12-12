@@ -1,0 +1,295 @@
+"""PA01-PA06. Only standard library, fixture records, local files and mock sink."""
+import ast
+import copy
+import hashlib
+import importlib.util
+import os
+import pathlib
+import sys
+import tempfile
+import threading
+import unittest
+from unittest.mock import patch
+
+ROOT = pathlib.Path(__file__).parent
+SPEC = importlib.util.spec_from_file_location('p0a_model', ROOT/'p0a_model.py')
+m = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(m)
+BASELINE = pathlib.Path(sys.argv.pop(1))
+NOW = 100
+
+def envelope(registry, decision='fixture-decision-1', nonce='fixture-nonce-1', **changes):
+    c = dict(issuer='fixture-issuer',decision=decision,nonce=nonce,candidate=m.BASE,policy=m.POLICY,
+             environment='fixture-offline',provider='fixture-provider',account='fixture-account',action='MOCK_ONLY',
+             budget=0,session='fixture-session',turn='fixture-turn',transcript='a'*64)
+    c.update(changes)
+    records = {}
+    for r,e in registry.entries.items():
+        b = dict(role=r, source=e['source'], principal=e['principal'], issued=NOW-1, expires=NOW+10,
+                 context=m.digest(c),claim=m.expected_claim(r,c))
+        records[r] = dict(body=b,tag=m.mac(e['key'],b'P0A/ROLE',b))
+    return dict(context=c,records=records)
+
+class Cases(unittest.TestCase):
+    def setUp(self):
+        self.temp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.path=pathlib.Path(self.temp.name)
+        self.j=m.Journal(self.path); self.addCleanup(self.j.close)
+        self.r=m.Registry(); self.a=m.Checkpoint(); self.s=m.MockSink()
+        self.c=m.Controller(self.j,self.r,self.a,self.s)
+        self.e=envelope(self.r); self.clock=m.Clock(NOW)
+
+    def run_case(self, e=None, controller=None, expected='DENY', calls=0):
+        out=(controller or self.c).run(self.e if e is None else e,self.clock)
+        self.assertEqual(out,dict(mock=expected,live_authorized=False))
+        self.assertEqual(self.s.calls,calls)
+
+    def restart(self):
+        return m.Controller(self.j,self.r,self.a,self.s)
+
+    def test_PA01_success_then_same_decision(self):
+        self.run_case(expected='TERMINAL_RECONCILED',calls=1)
+        self.run_case(controller=self.restart(),calls=1)
+        self.run_case(envelope(self.r,nonce='fixture-nonce-new'),calls=1)
+        self.run_case(envelope(self.r,nonce='fixture-nonce-new',account='fixture-other'),calls=1)
+        self.assertEqual(len(self.j.read()[1]),1)
+
+    def test_PA01_reused_nonce_other_decision(self):
+        self.run_case(expected='TERMINAL_RECONCILED',calls=1)
+        self.run_case(envelope(self.r,decision='fixture-decision-2'),calls=1)
+
+    def test_PA01_concurrent_claims(self):
+        other=m.Journal(self.path); self.addCleanup(other.close)
+        c2=m.Controller(other,self.r,self.a,self.s)
+        barrier=threading.Barrier(2); results=[]
+        def go(c,e):
+            barrier.wait(timeout=2); results.append(c.run(e,m.Clock(NOW)))
+        ts=[threading.Thread(target=go,args=(self.c,self.e)),threading.Thread(target=go,args=(c2,envelope(self.r,nonce='fixture-nonce-2')))]
+        for t in ts:t.start()
+        for t in ts:t.join(3);self.assertFalse(t.is_alive())
+        self.assertEqual(len(results),2);self.assertEqual(self.s.calls,1)
+        self.assertEqual(sorted(x['mock'] for x in results),['DENY','TERMINAL_RECONCILED'])
+        self.assertTrue(all(x['live_authorized'] is False for x in results))
+
+    def test_PA01_exclusive_append(self):
+        k,n,c=self.r.verify(self.e,NOW)
+        h=(0,m.GENESIS)
+        self.j.append(h,k,n,c,'RESERVED')
+        with self.assertRaises(FileExistsError):self.j.append(h,k,n,c,'RESERVED')
+        self.run_case(controller=self.restart())
+
+    def test_PA02_supplied_root(self):
+        self.e['roots']={};self.run_case()
+
+    def test_PA02_same_principal_distinct_keys(self):
+        self.r.entries['review']['principal']=self.r.entries['po']['principal']
+        self.run_case(envelope(self.r))
+
+    def test_PA02_duplicate_key(self):
+        self.r.entries['review']['key']=self.r.entries['po']['key'];self.run_case(envelope(self.r))
+
+    def test_PA02_unknown_role(self):
+        self.e['records']['unknown']=self.e['records'].pop('review');self.run_case()
+
+    def test_PA02_revoked(self):
+        self.r.entries['review']['revoked']=True;self.run_case()
+
+    def test_PA02_unavailable(self):
+        self.r.available=False;self.run_case()
+
+    def test_PA02_expired(self):
+        b=self.e['records']['review']['body'];b['issued']=NOW-10;b['expires']=NOW
+        self.e['records']['review']['tag']=m.mac(self.r.entries['review']['key'],b'P0A/ROLE',b);self.run_case()
+
+    def test_PA02_candidate_mismatch(self):
+        self.run_case(envelope(self.r,candidate='b'*64))
+
+    def test_PA02_revocation_after_reservation(self):
+        advance=self.a.advance
+        def revoke(before,after):
+            advance(before,after);self.r.entries['po']['revoked']=True
+        with patch.object(self.a,'advance',side_effect=revoke):self.run_case(expected='BLOCKED_CONSUMED')
+        self.assertEqual(next(iter(self.j.read()[1].values()))[2],'BLOCKED_CONSUMED')
+
+    def test_PA02_expiry_after_reservation(self):
+        advance=self.a.advance
+        def expire(before,after):
+            advance(before,after);self.clock.now=NOW+10
+        with patch.object(self.a,'advance',side_effect=expire):self.run_case(expected='BLOCKED_CONSUMED')
+        self.assertEqual(next(iter(self.j.read()[1].values()))[2],'BLOCKED_CONSUMED')
+
+    def test_PA03_lost_begin_ack(self):
+        begin=self.a.begin
+        def lose(before,key):
+            begin(before,key);raise m.Blocked('FIXTURE_ACK_LOST')
+        with patch.object(self.a,'begin',side_effect=lose):self.run_case(expected='BLOCKED_CONSUMED')
+        self.assertIsNotNone(self.a.pending);self.run_case(controller=self.restart())
+
+    def test_PA03_dual_failure_latch_survives(self):
+        def fail(*args):
+            self.a.available=False;raise OSError('fixture')
+        with patch.object(self.j,'append',side_effect=fail):self.run_case(expected='BLOCKED_CONSUMED')
+        self.assertEqual(self.j.read()[0][0],0);self.assertIsNotNone(self.a.pending)
+        self.a.available=True;self.run_case(controller=self.restart())
+
+    def test_PA03_lost_reservation_ack(self):
+        self.a.fault='lost_ack';self.run_case(expected='BLOCKED_CONSUMED')
+        self.run_case(controller=self.restart());self.assertTrue(self.a.poisoned)
+
+    def test_PA03_lost_possible_send_ack(self):
+        advance=self.a.advance
+        def lose(before,after):
+            if after[0]==2:self.a.fault='lost_ack'
+            advance(before,after)
+        with patch.object(self.a,'advance',side_effect=lose):self.run_case(expected='BLOCKED_CONSUMED')
+        self.run_case(controller=self.restart())
+
+    def test_PA03_lost_terminal_ack(self):
+        advance=self.a.advance
+        def lose(before,after):
+            if after[0]==3:self.a.fault='lost_ack'
+            advance(before,after)
+        with patch.object(self.a,'advance',side_effect=lose):self.run_case(expected='BLOCKED_CONSUMED',calls=1)
+        self.run_case(controller=self.restart(),calls=1)
+
+    def test_PA03_local_append_then_anchor_failure(self):
+        with patch.object(self.a,'advance',side_effect=m.Blocked('FIXTURE_FAILURE')):self.run_case(expected='BLOCKED_CONSUMED')
+        self.assertEqual(self.j.read()[0][0],1);self.run_case(controller=self.restart())
+
+    def test_PA03_local_write_failure_before_append(self):
+        with patch.object(self.j,'append',side_effect=OSError('fixture')):self.run_case(expected='BLOCKED_CONSUMED')
+        self.assertEqual(self.j.read()[0][0],0);self.assertTrue(self.a.poisoned);self.run_case(controller=self.restart())
+
+    def test_PA03_partial_record(self):
+        with patch.object(m.os,'write',return_value=0):self.run_case(expected='BLOCKED_CONSUMED')
+        self.assertTrue(self.a.poisoned);self.run_case(controller=self.restart())
+
+    def test_PA03_restore_snapshot(self):
+        self.run_case(expected='TERMINAL_RECONCILED',calls=1)
+        # Test fixture only: emulate restoring empty snapshot, never recovery action.
+        for p in self.path.iterdir():p.unlink()
+        self.run_case(controller=self.restart(),calls=1)
+
+    def test_PA03_missing_anchor(self):
+        self.a.available=False;self.run_case()
+
+    def test_PA03_untrusted_checkpoint(self):
+        read=self.a.read
+        with patch.object(self.a,'read',side_effect=lambda ch:(read(ch)[0],'0'*64)):self.run_case()
+
+    def test_PA03_stale_checkpoint(self):
+        stale=self.a.read('fixture-old-challenge')
+        with patch.object(self.a,'read',return_value=stale):self.run_case()
+
+    def test_PA03_fork(self):
+        self.run_case(expected='TERMINAL_RECONCILED',calls=1)
+        self.a.head=(self.a.head[0],'b'*64);self.run_case(controller=self.restart(),calls=1)
+
+    def test_PA03_orphan_reservation(self):
+        k,n,c=self.r.verify(self.e,NOW);h=(0,m.GENESIS)
+        self.a.begin(h,k);after=self.j.append(h,k,n,c,'RESERVED');self.a.advance(h,after);self.a.finish(k)
+        self.run_case(controller=self.restart(),expected='BLOCKED_CONSUMED');self.assertEqual(next(iter(self.j.read()[1].values()))[2],'RESERVED')
+
+    def test_PA03_abrupt_exit_each_boundary(self):
+        # Stack unwinding models abrupt controller loss, not an OS crash.
+        for seq in (1,2,3):
+            for method in ('append','advance'):
+                for moment in ('before','after'):
+                    with self.subTest(seq=seq,method=method,moment=moment), tempfile.TemporaryDirectory() as d:
+                        j=m.Journal(d); a=m.Checkpoint(); r=m.Registry(); sink=m.MockSink()
+                        try:
+                            c=m.Controller(j,r,a,sink); e=envelope(r)
+                            target=j if method=='append' else a
+                            original=getattr(target,method)
+                            def crash(*args):
+                                number=args[0][0]+1
+                                if number==seq and moment=='before':raise SystemExit('fixture-crash')
+                                out=original(*args)
+                                if number==seq and moment=='after':raise SystemExit('fixture-crash')
+                                return out
+                            with patch.object(target,method,side_effect=crash):
+                                with self.assertRaises(SystemExit):c.run(e,m.Clock(NOW))
+                            self.assertIsNotNone(a.pending)
+                            self.assertEqual(sink.calls,1 if seq==3 else 0)
+                            reopened=m.Journal(d)
+                            try:
+                                self.assertEqual(m.Controller(reopened,r,a,sink).run(e,m.Clock(NOW)),dict(mock='DENY',live_authorized=False))
+                                self.assertEqual(sink.calls,1 if seq==3 else 0)
+                            finally:reopened.close()
+                        finally:j.close()
+
+    def test_PA03_lost_finish_ack(self):
+        finish=self.a.finish
+        def lose(k):
+            finish(k);raise m.Blocked('FIXTURE_ACK_LOST')
+        with patch.object(self.a,'finish',side_effect=lose):self.run_case(expected='BLOCKED_CONSUMED',calls=1)
+        self.run_case(controller=self.restart(),calls=1)
+
+    def test_PA04_persist_before_sink(self):
+        invoke=self.s.invoke
+        def checked():
+            local,states,_=self.j.read();self.assertEqual(local,self.a.head)
+            self.assertEqual(next(iter(states.values()))[2],'POSSIBLY_SENT');invoke()
+        with patch.object(self.s,'invoke',side_effect=checked):self.run_case(expected='TERMINAL_RECONCILED',calls=1)
+
+    def test_PA04_crash_before_sink(self):
+        advance=self.a.advance
+        def revoke(before,after):
+            advance(before,after)
+            if after[0]==2:self.r.available=False
+        with patch.object(self.a,'advance',side_effect=revoke):self.run_case(expected='BLOCKED_CONSUMED')
+        self.r.available=True;self.run_case(controller=self.restart())
+
+    def test_PA04_short(self):self.mock_failure('short')
+    def test_PA04_error(self):self.mock_failure('error')
+    def test_PA04_timeout(self):self.mock_failure('timeout')
+    def test_PA04_unknown(self):self.mock_failure('unknown')
+
+    def mock_failure(self,mode):
+        self.s.mode=mode;self.run_case(expected='BLOCKED_CONSUMED',calls=1)
+        self.s.mode='ok';self.run_case(controller=self.restart(),calls=1)
+        self.assertEqual(next(iter(self.j.read()[1].values()))[2],'BLOCKED_CONSUMED')
+
+    def test_PA05_missing_record(self):
+        del self.e['records']['collector'];self.run_case()
+
+    def test_PA05_shared_source(self):
+        self.r.entries['finance']['source']=self.r.entries['collector']['source'];self.run_case(envelope(self.r))
+
+    def test_PA05_context_binding(self):
+        for field in ('account','provider','session','turn','transcript','policy'):
+            with self.subTest(field=field):
+                e=copy.deepcopy(self.e);e['context'][field]='fixture-changed';self.run_case(e)
+
+    def test_PA05_budget_type(self):self.run_case(envelope(self.r,budget=False))
+    def test_PA05_budget_nonzero(self):self.run_case(envelope(self.r,budget=1))
+
+    def test_PA05_signed_wrong_claim(self):
+        for role,field,value in [('finance','account','fixture-other'),('collector','session','fixture-other'),('review','candidate','b'*64),('po','max_attempts',2)]:
+            with self.subTest(role=role):
+                e=copy.deepcopy(self.e);b=e['records'][role]['body'];b['claim'][field]=value
+                e['records'][role]['tag']=m.mac(self.r.entries[role]['key'],b'P0A/ROLE',b);self.run_case(e)
+
+    def test_PA05_invalid_tag(self):self.e['records']['po']['tag']='0'*64;self.run_case()
+
+    def test_PA06_exact_baseline_and_offline_lock(self):
+        raw=BASELINE.read_bytes();self.assertEqual(hashlib.sha256(raw).hexdigest(),m.BASE)
+        host=ast.parse(raw.decode().split("<<'PY'\n",1)[1].rsplit('\nPY',1)[0])
+        lock=next(n for n in host.body if isinstance(n,ast.Raise) and ast.unparse(n)=="raise SystemExit('D3_16_K_OFFLINE_DRAFT_LIVE_BLOCKED')")
+        run=next(n for n in host.body if isinstance(n,ast.FunctionDef) and n.name=='run_instance')
+        self.assertLess(lock.lineno,run.lineno)
+        agent=ast.parse(next(n.value.value for n in host.body if isinstance(n,ast.Assign) and isinstance(n.targets[0],ast.Name) and n.targets[0].id=='AGENT'))
+        gate=next(n for n in agent.body if isinstance(n,ast.FunctionDef) and n.name=='gate_boundary')
+        self.assertEqual(ast.unparse(gate.body[-1]),'return False')
+        self.assertFalse(any(isinstance(n,ast.Constant) and n.value in ('D316_GATE_ALLOW','session/prompt','session/cancel','session/send') for n in ast.walk(agent)))
+
+    def test_PA06_isolated_mock_only(self):
+        with self.assertRaises(m.Blocked):m.Controller(self.j,self.r,self.a,lambda:None)
+        t=ast.parse((ROOT/'p0a_model.py').read_text())
+        imports={a.name for n in ast.walk(t) if isinstance(n,ast.Import) for a in n.names}
+        self.assertEqual(imports,{'hashlib','hmac','json','os','re','stat','threading'})
+        self.assertFalse(any(isinstance(n,ast.ImportFrom) and n.module!='pathlib' for n in ast.walk(t)))
+        self.assertFalse(any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id in ('exec','eval','__import__') for n in ast.walk(t)))
+
+if __name__=='__main__':unittest.main(verbosity=2)
