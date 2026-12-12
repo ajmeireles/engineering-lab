@@ -1,0 +1,255 @@
+"""P0-A synthetic-only state experiment. No operational authority or transport."""
+import hashlib
+import hmac
+import json
+import os
+import re
+import stat
+import threading
+from pathlib import Path
+
+BASE = 'e25430987c8d5d2a2c3daea28fecb7567eccde13da9b2d7f3927bc026b7a96ec'
+POLICY = 'fixture-policy-v1'
+ROLES = ('po', 'review', 'finance', 'collector')
+GENESIS = hashlib.sha256(b'P0A/SYNTHETIC/fixture-store/v1').hexdigest()
+CONTEXT = {'issuer','decision','nonce','candidate','policy','environment','provider','account','action','budget','session','turn','transcript'}
+
+class Blocked(RuntimeError):
+    pass
+
+def need(ok, code):
+    if not ok:
+        raise Blocked(code)
+
+def canonical(value):
+    return json.dumps(value, sort_keys=True, separators=(',', ':'), ensure_ascii=True, allow_nan=False).encode('ascii')
+
+def digest(value):
+    return hashlib.sha256(canonical(value)).hexdigest()
+
+def mac(key, domain, value):
+    return hmac.new(key, domain + b'\0' + canonical(value), hashlib.sha256).hexdigest()
+
+def fixture_key(label):
+    # Deliberately public deterministic fixture bytes, NOT credentials/trust roots.
+    return hashlib.sha256(('SYNTHETIC-ONLY:'+label).encode('ascii')).digest()
+
+def ident(x):
+    return type(x) is str and re.fullmatch(r'fixture-[a-z0-9-]{1,60}', x) is not None
+
+def hex64(x):
+    return type(x) is str and re.fullmatch(r'[0-9a-f]{64}', x) is not None
+
+def exact(x, fields):
+    return type(x) is dict and set(x) == set(fields)
+
+def decision_key(ctx):
+    return digest([ctx['issuer'], ctx['decision']])
+
+def expected_claim(role, c):
+    # Distinct claims, all explicitly synthetic; not provider attestations.
+    return {
+        'po': {'decision':c['decision'], 'action':'MOCK_ONLY', 'max_attempts':1},
+        'review': {'candidate':c['candidate'], 'policy':c['policy'], 'verdict':'SYNTHETIC_ONLY'},
+        'finance': {'account':c['account'], 'provider':c['provider'], 'extra_cents':0},
+        'collector': {'session':c['session'], 'turn':c['turn'], 'transcript':c['transcript']}
+    }[role]
+
+class Registry:
+    """External-to-envelope fixture registry; principal labels are simulated."""
+    def __init__(self):
+        self.available = True
+        self.entries = {r: {'principal':'fixture-principal-'+r, 'source':'fixture-source-'+r,
+                            'key':fixture_key(r), 'revoked':False} for r in ROLES}
+
+    def verify(self, envelope, now):
+        need(self.available is True, 'AUTHORITY_UNAVAILABLE')
+        need(exact(envelope, {'context','records'}), 'ENVELOPE_SCHEMA')
+        c, records = envelope['context'], envelope['records']
+        need(exact(c, CONTEXT) and exact(records, ROLES), 'CONTEXT_SCHEMA')
+        need(all(ident(c[k]) for k in ('issuer','decision','nonce','environment','provider','account','session','turn')), 'CONTEXT_ID')
+        need(c['issuer']=='fixture-issuer' and c['candidate']==BASE and c['policy']==POLICY and c['environment']=='fixture-offline' and c['action']=='MOCK_ONLY', 'CONTEXT_SCOPE')
+        need(type(c['budget']) is int and c['budget']==0 and hex64(c['transcript']), 'CONTEXT_BUDGET')
+        need(type(now) is int and exact(self.entries, ROLES), 'REGISTRY_SCHEMA')
+        principals, sources, keys = set(), set(), set()
+        for role in ROLES:
+            entry = self.entries[role]
+            need(exact(entry, {'principal','source','key','revoked'}), 'REGISTRY_ENTRY')
+            p, s, k = entry['principal'], entry['source'], entry['key']
+            need(ident(p) and ident(s) and type(k) is bytes and len(k)==32 and entry['revoked'] is False, 'REGISTRY_REJECTED')
+            need(p not in principals and s not in sources and k not in keys, 'INDEPENDENCE_REJECTED')
+            principals.add(p); sources.add(s); keys.add(k)
+            record = records[role]
+            need(exact(record, {'body','tag'}), 'RECORD_SCHEMA')
+            b = record['body']
+            need(exact(b, {'role','source','principal','issued','expires','context','claim'}), 'BODY_SCHEMA')
+            need(b['role']==role and b['source']==s and b['principal']==p and b['context']==digest(c) and canonical(b['claim'])==canonical(expected_claim(role,c)), 'EVIDENCE_BINDING')
+            need(type(b['issued']) is int and type(b['expires']) is int and b['issued']<=now<b['expires'] and 0<b['expires']-b['issued']<=60, 'FRESHNESS')
+            need(hex64(record['tag']) and hmac.compare_digest(record['tag'], mac(k, b'P0A/ROLE', b)), 'EVIDENCE_AUTH')
+        return decision_key(c), c['nonce'], digest(c)
+
+class Journal:
+    """Private fixture directory; exclusive append, fsync, no recovery deletion."""
+    def __init__(self, path):
+        self.path = Path(path)
+        self.fd = os.open(self.path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        s = os.fstat(self.fd)
+        if s.st_uid != os.geteuid() or stat.S_IMODE(s.st_mode)!=0o700:
+            os.close(self.fd)
+            raise Blocked('JOURNAL_DIRECTORY')
+
+    def close(self):
+        os.close(self.fd)
+
+    def read(self):
+        names = sorted(os.listdir(self.fd))
+        need(len(names)<=1024, 'JOURNAL_LIMIT')
+        head, states, nonces = GENESIS, {}, set()
+        for i, name in enumerate(names, 1):
+            need(name==f'{i:08d}.json', 'JOURNAL_SEQUENCE')
+            fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=self.fd)
+            with os.fdopen(fd, 'rb') as f:
+                s = os.fstat(f.fileno())
+                need(stat.S_ISREG(s.st_mode) and s.st_uid==os.geteuid() and stat.S_IMODE(s.st_mode)==0o600 and s.st_size<=4096, 'JOURNAL_FILE')
+                raw = f.read(4097)
+            e = json.loads(raw)
+            need(canonical(e)==raw and exact(e, {'seq','prev','key','nonce','context','phase'}), 'JOURNAL_FORMAT')
+            need(type(e['seq']) is int and e['seq']==i and e['prev']==head and hex64(e['key']) and hex64(e['context']) and ident(e['nonce']), 'JOURNAL_LINK')
+            k, n, c, phase = e['key'], e['nonce'], e['context'], e['phase']
+            if k not in states:
+                need(phase=='RESERVED' and n not in nonces, 'JOURNAL_RESERVE')
+                nonces.add(n)
+            else:
+                old = states[k]
+                need(old[:2]==(n,c), 'JOURNAL_BINDING')
+                need(phase in {'RESERVED':('POSSIBLY_SENT','BLOCKED_CONSUMED'), 'POSSIBLY_SENT':('TERMINAL_RECONCILED','BLOCKED_CONSUMED')}.get(old[2],()), 'JOURNAL_TRANSITION')
+            states[k] = (n,c,phase)
+            head = digest(e)
+        return (len(names), head), states, nonces
+
+    def append(self, checkpoint, key, nonce, context, phase):
+        seq, prev = checkpoint
+        e = dict(seq=seq+1, prev=prev, key=key, nonce=nonce, context=context, phase=phase)
+        raw = canonical(e)
+        fd = os.open(f'{seq+1:08d}.json', os.O_WRONLY|os.O_CREAT|os.O_EXCL|os.O_NOFOLLOW, 0o600, dir_fd=self.fd)
+        try:
+            need(os.write(fd, raw)==len(raw), 'JOURNAL_SHORT_WRITE')
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        os.fsync(self.fd)
+        return seq+1, digest(e)
+
+class Checkpoint:
+    """Separate logical fixture, in memory. Survives controller recreation only."""
+    def __init__(self):
+        self.head = (0, GENESIS)
+        self.poisoned = False
+        self.pending = None  # independent in-memory attempt latch
+        self.available = True
+        self.fault = None
+        self.lock = threading.RLock()
+
+    def read(self, challenge):
+        with self.lock:
+            need(self.available, 'CHECKPOINT_UNAVAILABLE')
+            b = dict(seq=self.head[0], head=self.head[1], challenge=challenge, blocked=self.poisoned, pending=self.pending)
+            return b, mac(fixture_key('checkpoint'), b'P0A/CHECKPOINT', b)
+
+    def begin(self, before, key):
+        with self.lock:
+            need(self.available and not self.poisoned and self.pending is None and self.head==before, 'CHECKPOINT_BEGIN')
+            self.pending = key
+
+    def finish(self, key):
+        with self.lock:
+            need(self.available and not self.poisoned and self.pending==key, 'CHECKPOINT_FINISH')
+            self.pending = None
+
+    def advance(self, before, after):
+        with self.lock:
+            need(self.available and not self.poisoned and self.pending is not None and self.head==before and after[0]==before[0]+1, 'CHECKPOINT_CAS')
+            self.head = after
+            if self.fault=='lost_ack':
+                self.fault = None
+                raise Blocked('CHECKPOINT_ACK_LOST')
+
+    def poison(self):
+        with self.lock:
+            need(self.available, 'CHECKPOINT_UNAVAILABLE')
+            self.poisoned = True
+
+class Clock:
+    """Mutable synthetic UTC seconds, not a trusted operational clock."""
+    def __init__(self, now):
+        self.now = now
+
+class MockSink:
+    """Fixed synthetic sink; no user-supplied callback or external effect."""
+    def __init__(self, mode='ok'):
+        need(mode in ('ok','short','error','timeout','unknown'), 'MOCK_MODE')
+        self.mode, self.calls = mode, 0
+
+    def invoke(self):
+        self.calls += 1  # count at entry, before result
+        need(self.mode=='ok', 'MOCK_UNCERTAIN')
+
+class Controller:
+    def __init__(self, journal, registry, checkpoint, sink):
+        need(type(journal) is Journal and type(registry) is Registry and type(checkpoint) is Checkpoint and type(sink) is MockSink, 'FIXTURE_ONLY')
+        self.journal, self.registry, self.checkpoint, self.sink = journal, registry, checkpoint, sink
+        self.blocked = False
+
+    def read(self, pending=None):
+        challenge = os.urandom(16).hex()
+        b, tag = self.checkpoint.read(challenge)
+        need(exact(b, {'seq','head','challenge','blocked','pending'}) and b['challenge']==challenge and type(b['seq']) is int and hex64(b['head']) and b['blocked'] is False and b['pending']==pending, 'CHECKPOINT_BODY')
+        need(hex64(tag) and hmac.compare_digest(tag, mac(fixture_key('checkpoint'), b'P0A/CHECKPOINT', b)), 'CHECKPOINT_AUTH')
+        local, states, nonces = self.journal.read()
+        need(local==(b['seq'],b['head']), 'CHECKPOINT_DIVERGENCE')
+        return local, states, nonces
+
+    def advance(self, before, k, n, c, phase):
+        after = self.journal.append(before,k,n,c,phase)
+        self.checkpoint.advance(before,after)
+        observed, _, _ = self.read(k)
+        need(observed==after, 'CHECKPOINT_ACK')
+        return after
+
+    def run(self, envelope, clock):
+        # Simulated checkpoint serializes fixture controllers, not a production lock.
+        with self.checkpoint.lock:
+            attempted = False
+            try:
+                need(not self.blocked and type(clock) is Clock, 'CONTROLLER_BLOCKED')
+                k,n,c = self.registry.verify(envelope,clock.now)
+                head,states,nonces = self.read()
+                if k in states and states[k][2] in ('RESERVED','POSSIBLY_SENT'):
+                    return {'mock':'BLOCKED_CONSUMED','live_authorized':False}
+                need(k not in states and n not in nonces, 'REPLAY_OR_CONFLICT')
+                attempted = True
+                self.checkpoint.begin(head,k)
+                head = self.advance(head,k,n,c,'RESERVED')
+                need(self.registry.verify(envelope,clock.now)==(k,n,c), 'AUTHORITY_CHANGED')
+                head = self.advance(head,k,n,c,'POSSIBLY_SENT')
+                need(self.registry.verify(envelope,clock.now)==(k,n,c), 'AUTHORITY_CHANGED')
+                self.sink.invoke()
+                self.advance(head,k,n,c,'TERMINAL_RECONCILED')
+                self.checkpoint.finish(k)
+                return {'mock':'TERMINAL_RECONCILED','live_authorized':False}
+            except Exception:
+                if attempted:
+                    self.blocked = True
+                    # No repair/retry. If possible record a terminal blocked phase.
+                    try:
+                        head,states,_ = self.read(k)
+                        if states.get(k,(None,None,None))[2] in ('RESERVED','POSSIBLY_SENT'):
+                            self.advance(head,k,n,c,'BLOCKED_CONSUMED')
+                    except Exception:
+                        pass
+                    try:
+                        self.checkpoint.poison()
+                    except Exception:
+                        pass
+                # This is a conservative classification, not a persistence receipt.
+                return {'mock':'BLOCKED_CONSUMED' if attempted else 'DENY','live_authorized':False}
