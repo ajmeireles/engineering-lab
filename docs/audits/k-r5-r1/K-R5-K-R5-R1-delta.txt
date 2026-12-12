@@ -1,0 +1,75 @@
+--- K-R5 host
++++ K-R5-R1 host
+@@ -684,19 +684,30 @@
+         deadline=min(start+seconds,prior_deadline) if prior_deadline is not None else start+seconds
+         if ceiling is not None: deadline=min(deadline,ceiling)
+         def expire(*_): raise TimeoutError(label)
+-        signal.signal(signal.SIGALRM,expire)
+         try:
++            signal.signal(signal.SIGALRM,expire)
+             left=deadline-time.monotonic()
+             if left<=0: raise TimeoutError(label)
+             signal.setitimer(signal.ITIMER_REAL,left)
+             yield deadline
+             if time.monotonic()>=deadline: raise TimeoutError(label)
+         finally:
+-            signal.setitimer(signal.ITIMER_REAL,0)
+-            signal.signal(signal.SIGALRM,previous)
++            # Attempt both cleanup steps independently; never report success
++            # if signal primitives fail. Do not rearm under an uncertain handler.
++            failed=False
++            try: signal.setitimer(signal.ITIMER_REAL,0)
++            except (Exception,KeyboardInterrupt): failed=True
++            try: signal.signal(signal.SIGALRM,previous)
++            except (Exception,KeyboardInterrupt): failed=True
++            if failed: raise RuntimeError('D316_TIMER_RESTORE_FAILED') from None
+             if prior_deadline is not None:
+                 left=prior_deadline-time.monotonic()
+-                if left>0: signal.setitimer(signal.ITIMER_REAL,left)
++                # Explicitly propagate an expired parent as a blocking exception,
++                # never revive it or call an arbitrary previous signal handler.
++                if left<=0: raise TimeoutError('D316_OUTER_DEADLINE_EXPIRED') from None
++                try: signal.setitimer(signal.ITIMER_REAL,left)
++                except (Exception,KeyboardInterrupt):
++                    raise RuntimeError('D316_TIMER_RESTORE_FAILED') from None
+     return scope()
+ 
+ def public_pair(expected=None):
+
+--- K-R5 agent
++++ K-R5-R1 agent
+@@ -454,19 +454,30 @@
+         deadline=min(start+seconds,prior_deadline) if prior_deadline is not None else start+seconds
+         if ceiling is not None: deadline=min(deadline,ceiling)
+         def expire(*_): raise TimeoutError(label)
+-        signal.signal(signal.SIGALRM,expire)
+         try:
++            signal.signal(signal.SIGALRM,expire)
+             left=deadline-time.monotonic()
+             if left<=0: raise TimeoutError(label)
+             signal.setitimer(signal.ITIMER_REAL,left)
+             yield deadline
+             if time.monotonic()>=deadline: raise TimeoutError(label)
+         finally:
+-            signal.setitimer(signal.ITIMER_REAL,0)
+-            signal.signal(signal.SIGALRM,previous)
++            # Attempt both cleanup steps independently; never report success
++            # if signal primitives fail. Do not rearm under an uncertain handler.
++            failed=False
++            try: signal.setitimer(signal.ITIMER_REAL,0)
++            except (Exception,KeyboardInterrupt): failed=True
++            try: signal.signal(signal.SIGALRM,previous)
++            except (Exception,KeyboardInterrupt): failed=True
++            if failed: raise RuntimeError('D316_TIMER_RESTORE_FAILED') from None
+             if prior_deadline is not None:
+                 left=prior_deadline-time.monotonic()
+-                if left>0: signal.setitimer(signal.ITIMER_REAL,left)
++                # Explicitly propagate an expired parent as a blocking exception,
++                # never revive it or call an arbitrary previous signal handler.
++                if left<=0: raise TimeoutError('D316_OUTER_DEADLINE_EXPIRED') from None
++                try: signal.setitimer(signal.ITIMER_REAL,left)
++                except (Exception,KeyboardInterrupt):
++                    raise RuntimeError('D316_TIMER_RESTORE_FAILED') from None
+     return scope()
+ 
+ def d316_read_denial(stream, nonce, binding, deadline):
