@@ -1,0 +1,21 @@
+id,entrypoint,input_specification,expected_not_observed,purpose
+B-N01-01,All four legacy entrypoints,All ENABLED=False; arguments None,BLOCKED/INACTIVE; structural_match false where present; no authority,Legacy inactive behavior
+B-N01-02,validate_profile,"Consistent synthetic BindingSample before/after, EmptyChildSample, exact SourceRow digests and manager absence",BLOCKED/STRUCTURAL_ONLY; structural_match true; all authority false,Positive profile
+B-N01-03,validate_profile,Copy positive input; replace one source digest with 64 zeros distinct from actual,BLOCKED/INVALID_OR_INCOMPLETE; no structural match,Digest rejection
+B-N01-04,validate_profile,Copy positive input; omit one required parent row,BLOCKED/INVALID_OR_INCOMPLETE; no structural match,Inventory
+B-N01-05,validate_profile,Copy positive input; manager absence reports active instead of inactive,BLOCKED/INVALID_OR_INCOMPLETE; no structural match,Manager parser
+B-N01-06,validate_owned_cycle,"Four ordered declared phases, consistent snapshot/manager bytes, matching before/empty/after, absence afterwards",BLOCKED/DECLARED_CGROUP_LIFECYCLE_ONLY; structural_match true; correlation SHA256 deterministic; all authority false,Positive lifecycle
+B-N01-07,validate_owned_cycle,Copy positive input; change VM ID in one phase,BLOCKED/INVALID_OR_INCOMPLETE; no structural match or digest,Identity
+B-N01-08,validate_owned_cycle,Copy positive input; phase windows overlap by 1 ns,BLOCKED/INVALID_OR_INCOMPLETE; no digest,Temporal order
+B-N01-09,validate_owned_cycle,Copy positive input; change one raw row byte without digest change,BLOCKED/INVALID_OR_INCOMPLETE; no digest,Raw commitment
+B-N01-10,validate_outer,"Synthetic held phase and typed Result records, exact subuid/subgid rows and proc stat/status/maps/cgroup matching child and limits; BLOCKED records",BLOCKED/OUTER_SUBORDINATE_STRUCTURAL_ONLY; no authority or inner identity verified,Positive outer correlation; worker_reaped is declared input only
+B-N01-11,validate_outer,Copy positive input; use incorrect subordinate mapping,BLOCKED/OUTER_CORRELATION_BLOCKED; no evidence or authority,Identity and maps
+B-N01-12,validate_outer,Copy positive input; use Result worker_reaped=False,BLOCKED/OUTER_CORRELATION_BLOCKED,Missing declared prerequisite
+B-N01-13,validate_outer,Copy positive input; use invalid or truncated proc row tuple,BLOCKED/OUTER_CORRELATION_BLOCKED,Exception path
+B-N01-14,validate_owned_lifecycle,Combine positive cycle/outer cases; both held endpoints retained; four ordered call windows; budget <=12 s; exact digest encoding,BLOCKED/DECLARED_LIFECYCLE_OUTER_ONLY; structural_match true; deterministic SHA256; all authority false,Positive integrated declared data; encoder acceptance not yet proven
+B-N01-15,validate_owned_lifecycle,Copy positive input; alter last held stable identity,BLOCKED/LIFECYCLE_COMPOSITION_BLOCKED; no digest,Endpoint mismatch
+B-N01-16,validate_owned_lifecycle,Copy positive input; exceed declared aggregate budget by 1 ns,BLOCKED/LIFECYCLE_COMPOSITION_BLOCKED; no digest,Declared budget; not watchdog proof
+B-N01-17,validate_owned_lifecycle,Copy positive input; change schedule.first while leaving phases[2] unchanged,BLOCKED/LIFECYCLE_COMPOSITION_BLOCKED; no digest,Binding
+B-N01-18,snapshot_digest via composition,Typed controlled input exceeding encoder depth or string/tuple/byte limits,BLOCKED at owning review boundary; no partial receipt,Encoder bounds
+B-N01-19,All new pure entrypoints,Repeat positive and negative inputs with same fixed values; no state mutation; compare exact receipts,Deterministic output; BLOCKED always; no authority flags true,Regression
+B-N01-20,Pure test environment,"Before any authorized import/fixture run, establish independent guard against kernel/host source access, subprocesses, network, mutation and unapproved module effects",No operational access or effects; otherwise BLOCKED without running fixtures,Mandatory entry gate; implementation and evidence pending

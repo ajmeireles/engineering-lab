@@ -1,0 +1,208 @@
+--- a/d1_cgroup_supervisor.py
++++ b/d1_cgroup_supervisor.py
+@@ -16,7 +16,7 @@
+ from d1_proc_worker import process_identity
+ from d1_held_evidence import inspect_manager_absence
+ from d1_cgroup_profile import PARENT_FIELDS, CHILD_FIELDS
+-from dataclasses import dataclass
++from d1_declared_types import CgroupSnapshot
+ 
+ ENABLED = False
+ WORKER_SHA256 = 'ddad7b4515edc9270c295f0554eba4efba9c399f71062d3dea89f7dd6aa3a459'
+@@ -29,31 +29,6 @@
+ PHASES = ('before','empty','held','after')
+ ABSENCE_PROPS = ('Id','LoadState','ActiveState','MainPID','ControlGroup')
+ ENV = {'PATH':'/usr/bin:/bin','HOME':'/nonexistent','LANG':'C','LC_ALL':'C'}
+-
+-
+-@dataclass(frozen=True)
+-class CgroupSnapshot:
+-    path: str
+-    process_key: tuple
+-    process_directory: tuple
+-    mount_namespace: tuple
+-    mount_identity: tuple
+-    parent_identity: tuple
+-    parent_path_identity: tuple
+-    supervisor_identity: tuple
+-    child_identity: tuple | None
+-    child_path_identity: tuple | None
+-    subdirs: tuple
+-    marker: str
+-    proc_before: tuple
+-    proc_after: tuple
+-    parent_rows: tuple
+-    supervisor_row: tuple
+-    child_rows: tuple
+-    start_ns: int
+-    end_ns: int
+-    phase: str
+-    unit: str
+ 
+ 
+ def worker_source():
+--- a/d1_held_schedule.py
++++ b/d1_held_schedule.py
+@@ -3,12 +3,11 @@
+ No activation, process creation directly, retry, release or barrier assertion.
+ """
+ from dataclasses import dataclass
+-import time
+ from d1_candidate import BASELINE
+ from d1_owned_cycle import (DeclaredWindow, OwnedPhase, AbsenceClaim, Receipt,
+                             window_key, correlate, snapshot_digest, validate_owned_cycle)
+-from d1_temporal_review import capture_manager_window, correlate_outer, Review, validate_outer
+-from d1_profile_supervisor import collect_regular, collect_proc, Result
++from d1_temporal_review import correlate_outer, Review, validate_outer
++from d1_declared_types import Result
+ from d1_native_evidence import require, pid_set
+ 
+ ENABLED = False
+@@ -30,6 +29,9 @@
+     if not ENABLED:
+         return Review()
+     try:
++        import time
++        from d1_temporal_review import capture_manager_window
++        from d1_profile_supervisor import collect_regular, collect_proc
+         require(type(supervisor_pid) is int and type(child_pid) is int and
+                 0 < supervisor_pid < 2**31 and 0 < child_pid < 2**31 and
+                 supervisor_pid != child_pid)
+--- a/d1_owned_cycle.py
++++ b/d1_owned_cycle.py
+@@ -5,7 +5,7 @@
+ from hashlib import sha256
+ import json
+ from d1_candidate import BASELINE
+-from d1_cgroup_supervisor import CgroupSnapshot
++from d1_declared_types import CgroupSnapshot
+ from d1_cgroup_profile import PARENT_FIELDS, CHILD_FIELDS
+ from d1_native_evidence import (BindingSample, EmptyChildSample, inspect_empty_fixture,
+     parse_properties, pid_set, limits_ok, LIMITS, require)
+--- a/d1_profile_supervisor.py
++++ b/d1_profile_supervisor.py
+@@ -4,7 +4,7 @@
+ No cross-profile or cgroupfs fallback. Do not execute/import until separately authorized.
+ """
+ import base64
+-from dataclasses import dataclass
++from d1_declared_types import Result
+ from hashlib import sha256
+ import json
+ import os
+@@ -20,18 +20,6 @@
+ MAX_WORKER = 32768
+ READ_BUDGET_NS = 2_000_000_000  # proposed, not qualified
+ CLEANUP_BUDGET_NS = 1_000_000_000
+-
+-
+-@dataclass(frozen=True)
+-class Result:
+-    state: str
+-    code: str
+-    worker_reaped: bool = False
+-    structural_rows: tuple = ()  # internal only; never publish raw bytes
+-    source_authenticated: bool = False
+-    runtime_authorized: bool = False
+-    release_authorized: bool = False
+-    retry_authorized: bool = False
+ 
+ 
+ def require(ok):
+--- a/d1_temporal_review.py
++++ b/d1_temporal_review.py
+@@ -4,12 +4,9 @@
+ """
+ from dataclasses import dataclass
+ from hashlib import sha256
+-import time
+ from d1_candidate import BASELINE
+ from d1_owned_cycle import DeclaredWindow, AbsenceClaim, OwnedPhase, window_key
+-from d1_cgroup_supervisor import (run_fixed, decode_cgroup, PHASES, UNIT_RE,
+-    READ_BUDGET_NS, remaining)
+-from d1_profile_supervisor import collect_regular, collect_proc, Result, local_deadline
++from d1_declared_types import Result, process_identity
+ from d1_native_evidence import require, parse_properties, pid_set, own_path, decode, LIMITS, limits_ok
+ from d1_held_evidence import subordinate_id, process_status, inspect_manager_absence, CHILD_NAME
+ import re
+@@ -35,6 +32,9 @@
+     if not ENABLED:
+         return Review()
+     try:
++        import time
++        from d1_cgroup_supervisor import run_fixed, decode_cgroup, PHASES, UNIT_RE, remaining
++        from d1_profile_supervisor import local_deadline
+         require(type(unit) is str and re.fullmatch(UNIT_RE,unit))
+         start=time.monotonic_ns(); deadline,total_deadline=local_deadline(start,parent_deadline)
+         if phase is None:
+@@ -86,7 +86,6 @@
+             require(w.start_ns<=row[2]<=row[3]<=w.end_ns)
+         key,directory,statid,first,last,rows,start,end=proc.structural_rows
+         require(w.start_ns<=start<=end<=w.end_ns and r[1][3]<=start)
+-        from d1_proc_worker import process_identity
+         require(key==process_identity(first)==process_identity(last) and key[1]==s.process_key[0])
+         require(type(rows) is tuple and tuple(row[0] for row in rows)==('status','cgroup','uid_map','gid_map','mountinfo'))
+         for row in rows:
+--- /dev/null
++++ b/d1_declared_types.py
+@@ -0,0 +1,60 @@
++"""Shared data contracts and standalone pure parser, no acquisition or authority.
++The parser and its denial predicate are retained byte-for-byte from the pinned
++standalone proc worker; that worker cannot import siblings under its -I/-S
++launch contract. Keep both definitions structurally identical. Never import or
++execute this candidate before separate PO authorization.
++"""
++from dataclasses import dataclass
++
++@dataclass(frozen=True)
++class Result:
++    state: str
++    code: str
++    worker_reaped: bool = False
++    structural_rows: tuple = ()  # internal only; never publish raw bytes
++    source_authenticated: bool = False
++    runtime_authorized: bool = False
++    release_authorized: bool = False
++    retry_authorized: bool = False
++
++
++@dataclass(frozen=True)
++class CgroupSnapshot:
++    path: str
++    process_key: tuple
++    process_directory: tuple
++    mount_namespace: tuple
++    mount_identity: tuple
++    parent_identity: tuple
++    parent_path_identity: tuple
++    supervisor_identity: tuple
++    child_identity: tuple | None
++    child_path_identity: tuple | None
++    subdirs: tuple
++    marker: str
++    proc_before: tuple
++    proc_after: tuple
++    parent_rows: tuple
++    supervisor_row: tuple
++    child_rows: tuple
++    start_ns: int
++    end_ns: int
++    phase: str
++    unit: str
++
++
++def require(ok):
++    if not ok:
++        raise ValueError('PROC_CAPTURE_BLOCKED')
++
++
++def process_identity(raw):
++    # /proc/PID/stat: comm can contain spaces and parentheses.
++    text = raw.decode('ascii', 'strict').rstrip('\n')
++    prefix, sep, suffix = text.rpartition(') ')
++    require(sep and ' (' in prefix)
++    pid_text, _, _comm = prefix.partition(' (')
++    fields = suffix.split()
++    require(pid_text.isdecimal() and len(fields) >= 20)
++    require(fields[1].isdecimal() and fields[19].isdecimal())
++    return int(pid_text), int(fields[1]), int(fields[19])

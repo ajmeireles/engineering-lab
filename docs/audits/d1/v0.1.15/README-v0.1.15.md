@@ -1,0 +1,3 @@
+# D1 v0.1.15 local candidate - INACTIVE / BLOCKED
+
+Local proposal following CODE-03. Baseline published v0.1.14 commit 718c312127025c54564c4d317107f67059e180cc. Five modified modules, one new pure data contract module; predecessor files archived. No acquisition logic change except moving imports behind the original disabled entry gates. Workers and source pins unchanged. Static checks only; see delta-v0.1.15/static-review.json and qualification addendum. Concrete proposed positive data not exercised. No independent audit or runtime proof. No publication authorization for this version; no merge or execution. Financial Master and Coordinator suspended per predecessor. All gates and official progress preserved.

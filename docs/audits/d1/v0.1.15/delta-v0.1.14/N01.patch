@@ -1,0 +1,101 @@
+diff --git a/d1_cgroup_profile.py b/d1_cgroup_profile.py
+--- a/d1_cgroup_profile.py
++++ b/d1_cgroup_profile.py
+@@ -51,9 +51,16 @@
+ def review_profile(before, empty, after, before_rows, child_rows, after_rows,
+                    manager_before, manager_after, manager_absence):
+     """Structural correlation only; no source authentication or manager query."""
+     if not ENABLED:
+         return ProfileReceipt('BLOCKED', 'INACTIVE')
++    return validate_profile(before, empty, after, before_rows, child_rows, after_rows,
++                            manager_before, manager_after, manager_absence)
++
++
++def validate_profile(before, empty, after, before_rows, child_rows, after_rows,
++                     manager_before, manager_after, manager_absence):
++    """Pure declared-fixture validation; no authority, collection or activation."""
+     try:
+         require(type(before) is BindingSample and type(after) is BindingSample)
+         require(type(empty) is EmptyChildSample)
+         verify_rows(before_rows, PARENT_FIELDS, parent_values(before))
+diff --git a/d1_owned_cycle.py b/d1_owned_cycle.py
+--- a/d1_owned_cycle.py
++++ b/d1_owned_cycle.py
+@@ -93,9 +93,14 @@
+ 
+ def correlate(phases, absence, before, empty, after):
+     # Pure checks of caller-supplied decoded snapshots. No collector invocation.
+     if not ENABLED:
+         return Receipt()
++    return validate_owned_cycle(phases, absence, before, empty, after)
++
++
++def validate_owned_cycle(phases, absence, before, empty, after):
++    """Pure declared-fixture validation; always returns a BLOCKED receipt."""
+     try:
+         require(type(phases) is tuple and len(phases)==4 and type(absence) is AbsenceClaim)
+         require(type(before) is BindingSample and type(after) is BindingSample and type(empty) is EmptyChildSample)
+         key=window_key(phases[0].window)
+diff --git a/d1_temporal_review.py b/d1_temporal_review.py
+--- a/d1_temporal_review.py
++++ b/d1_temporal_review.py
+@@ -63,11 +63,16 @@
+ 
+ 
+ def correlate_outer(held, regular, proc, runner_user, runner_uid, runner_gid):
+     # Only decoded, caller-supplied structural evidence. Never fabricate inner
+     # namespace observations, barrier assertions or FD census for held parser.
+     if not ENABLED:
+         return Review()
++    return validate_outer(held, regular, proc, runner_user, runner_uid, runner_gid)
++
++
++def validate_outer(held, regular, proc, runner_user, runner_uid, runner_gid):
++    """Pure declared-fixture correlation; no inner or runtime authority."""
+     try:
+         require(type(held) is OwnedPhase and held.snapshot.phase=='held')
+         w=held.window; window_key(w); s=held.snapshot
+         require(type(regular) is Result and regular.code=='REGULAR_SUBSET_STRUCTURAL_ONLY' and regular.worker_reaped is True)
+diff --git a/d1_held_schedule.py b/d1_held_schedule.py
+--- a/d1_held_schedule.py
++++ b/d1_held_schedule.py
+@@ -6,8 +6,8 @@
+ import time
+ from d1_candidate import BASELINE
+ from d1_owned_cycle import (DeclaredWindow, OwnedPhase, AbsenceClaim, Receipt,
+-                            window_key, correlate, snapshot_digest)
+-from d1_temporal_review import capture_manager_window, correlate_outer, Review
++                            window_key, correlate, snapshot_digest, validate_owned_cycle)
++from d1_temporal_review import capture_manager_window, correlate_outer, Review, validate_outer
+ from d1_profile_supervisor import collect_regular, collect_proc, Result
+ from d1_native_evidence import require, pid_set
+ 
+@@ -115,9 +115,16 @@
+     No collection, retry, bootstrap, inner-view or release is performed here.
+     Both held endpoints must be retained; the original lifecycle uses the first.
+     """
+     if not ENABLED:
+         return Receipt()
++    return validate_owned_lifecycle(phases, absence, before, empty, after, schedule,
++                                    runner_user, runner_uid, runner_gid)
++
++
++def validate_owned_lifecycle(phases, absence, before, empty, after, schedule,
++                             runner_user, runner_uid, runner_gid):
++    """Pure declared-fixture composition; no acquisition or authorization."""
+     try:
+         require(type(schedule) is HeldSchedule and type(phases) is tuple and len(phases)==4)
+         require(type(absence) is AbsenceClaim and phases[2] == schedule.first)
+         w=schedule.window
+@@ -155,9 +162,9 @@
+         require(type(runner_uid) is int and type(runner_gid) is int and 0<runner_uid<2**32 and 0<runner_gid<2**32)
+         for item in (a,b):
+             view=OwnedPhase(w,item.snapshot,item.manager_before,item.manager_after)
+-            checked=correlate_outer(view,r,p,runner_user,runner_uid,runner_gid)
++            checked=validate_outer(view,r,p,runner_user,runner_uid,runner_gid)
+             require(type(checked) is Review and checked.state=='BLOCKED' and checked.reason=='OUTER_SUBORDINATE_STRUCTURAL_ONLY')
+-        lifecycle=correlate(phases,absence,before,empty,after)
++        lifecycle=validate_owned_cycle(phases,absence,before,empty,after)
+         require(type(lifecycle) is Receipt and lifecycle.state=='BLOCKED' and lifecycle.structural_match is True)
+         require(type(lifecycle.correlation_sha256) is str and len(lifecycle.correlation_sha256)==64)
+         # Reuse canonical typed commitment; original endpoint windows remain distinct.

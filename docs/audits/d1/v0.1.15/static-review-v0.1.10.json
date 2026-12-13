@@ -1,0 +1,11 @@
+{
+  "checks": {
+    "predecessor_zip": true,
+    "predecessor_manifest": true,
+    "predecessor_bytes": true,
+    "compile_only": true,
+    "inactive_literal": true,
+    "no_borrowed_conversion_or_new_spawn": true
+  },
+  "limitations": "Selected static checks only; no candidate execution or import."
+}

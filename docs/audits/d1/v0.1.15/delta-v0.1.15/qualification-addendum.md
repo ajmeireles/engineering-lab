@@ -1,0 +1,9 @@
+# QP-01B addendum - proposed only
+
+Preserve the 20 v0.1.14 specifications. Concrete positive data for cases 02, 06, 10, 14 is supplied as inert JSON. Expected positive reasons remain predictions; no candidate execution, import or fixture observation. A future loader must whitelist exact record names and fields, exact tuple and bytes tags, bounded sizes/depth and built-in primitive types; do not use eval, pickle, arbitrary objects, or dynamic module paths.
+
+B-N01-20 is a mandatory entry gate, not a counted behavioral result: before any authorized import/fixture run, independently qualify interpreter/import path and isolate host sources, subprocesses, network, mutation and unapproved effects; an inability to prove the conditions blocks the run. Standard-library loading and interpreter startup are distinct from acquisition; document permitted read-only imports. Verify gate flags remain False before/after.
+
+Add B-N01-21 (authorized future qualification only): verify pure-module import closure and no collector/worker module loads or acquisition effects. B-N01-22: malformed typed data provoking expected Exception paths; confirm sanitized BLOCKED and no partial receipt. B-N01-23: externally supervised abnormal termination or missing receipt, no automatic retry; treat as BLOCKED, never as success; no blanket BaseException catch. Any interruption injection or process supervision test needs its own approved scope. No forced native I/O, no privileges or real workload.
+
+N01-03: proposed static separation. N01-04: failure boundary and future test obligations, not a defect requiring catching BaseException. N02/N04 remain before QP-01D, N03 QP-01E, N05 QP-01D. F01-F08 OPEN; B02/B03 BLOCKED, B04 PASS WITH LIMITATIONS; I/H/IS, QG, BR, R, IC-R, T16 preserved. QP-01A INCOMPLETE; B-I not authorized. No new gate PASS.

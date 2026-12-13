@@ -1,0 +1,84 @@
+{
+  "baseline_commit": "718c312127025c54564c4d317107f67059e180cc",
+  "baseline_subtree": "ce1134863059ac68f103d15da8dc0369294c83bf",
+  "baseline_manifest_verified_by_coordinator": 88,
+  "modified": [
+    "d1_cgroup_supervisor.py",
+    "d1_held_schedule.py",
+    "d1_owned_cycle.py",
+    "d1_profile_supervisor.py",
+    "d1_temporal_review.py"
+  ],
+  "added": [
+    "d1_declared_types.py"
+  ],
+  "pure_top_level_local_closure": [
+    "d1_candidate.py",
+    "d1_cgroup_profile.py",
+    "d1_declared_types.py",
+    "d1_held_evidence.py",
+    "d1_held_schedule.py",
+    "d1_native_evidence.py",
+    "d1_owned_cycle.py",
+    "d1_temporal_review.py"
+  ],
+  "module_level_local_edges": {
+    "d1_held_schedule.py": [
+      "d1_candidate.py",
+      "d1_declared_types.py",
+      "d1_native_evidence.py",
+      "d1_owned_cycle.py",
+      "d1_temporal_review.py"
+    ],
+    "d1_native_evidence.py": [
+      "d1_candidate.py"
+    ],
+    "d1_candidate.py": [],
+    "d1_declared_types.py": [],
+    "d1_temporal_review.py": [
+      "d1_candidate.py",
+      "d1_declared_types.py",
+      "d1_held_evidence.py",
+      "d1_native_evidence.py",
+      "d1_owned_cycle.py"
+    ],
+    "d1_held_evidence.py": [
+      "d1_native_evidence.py"
+    ],
+    "d1_owned_cycle.py": [
+      "d1_candidate.py",
+      "d1_cgroup_profile.py",
+      "d1_declared_types.py",
+      "d1_held_evidence.py",
+      "d1_native_evidence.py"
+    ],
+    "d1_cgroup_profile.py": [
+      "d1_held_evidence.py",
+      "d1_native_evidence.py"
+    ]
+  },
+  "external_imports": [
+    "dataclasses",
+    "enum",
+    "hashlib",
+    "json",
+    "pathlib",
+    "re"
+  ],
+  "syntax_only_modules": 17,
+  "worker_bytes_unchanged": true,
+  "pins_and_gates_unchanged": true,
+  "validators_ast_equivalent_except_parser_import_relocation": true,
+  "native_functions_ast_equivalent_except_guarded_local_imports": true,
+  "shared_type_definitions_ast_identical": true,
+  "standalone_parser_and_require_ast_identical": true,
+  "candidate_imported": false,
+  "candidate_executed": false,
+  "limitations": [
+    "No qualification of installed stdlib/interpreter, import loader, dynamic rebinding, arbitrary objects or runtime effects.",
+    "Class __module__ changes for Result and CgroupSnapshot; old module imports re-export same canonical class. No pickle compatibility asserted.",
+    "The pure parser is duplicated verbatim to preserve standalone worker and source pin; regression AST equality is mandatory.",
+    "BaseException is not converted into a receipt; missing receipt, interrupt or abnormal termination must be BLOCKED externally.",
+    "QP-01A remains incomplete; QP-01B\u2013I not authorized."
+  ]
+}

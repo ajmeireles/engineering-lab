@@ -1,0 +1,8 @@
+criterion,implementation,limitation,status
+I01/H01,capture_hash baseline binding,not supplier provenance,STATIC_ONLY
+I03/H03/H04,read_borrowed fstat/flags + verify_chain + compare_raw,source/VM/FD lifetime not authenticated,STATIC_ONLY
+I04/H05,review_integrated existing held predicates,metadata and policy not independently observed,STATIC_ONLY
+I05,review_integrated existing limit and membership predicates,no enforcement or live membership proof,STATIC_ONLY
+I06/H06,inspect_manager_absence plus existing fixture cleanup predicates,no actual unit/descendant cleanup proof,STATIC_ONLY
+I07/H07,ReviewReceipt hash-only result,finance and terminal evidence unproved,STATIC_ONLY
+IS10:L40/L50,original normative map unchanged,independent review and operational authorization pending,STATIC_ONLY

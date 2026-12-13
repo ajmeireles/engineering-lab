@@ -1,0 +1,20 @@
+{
+  "scope": "static only; no candidate import/execution",
+  "checks": {
+    "syntax_compile_only_both_modules": true,
+    "core_byte_identical": true,
+    "normative_copies_byte_identical": true,
+    "historical_manifest_bytes_preserved": true,
+    "historical_readme_and_review_preserved": true,
+    "import_allowlist": true,
+    "no_top_level_dispatch": true,
+    "no_host_effect_primitives": true,
+    "receipt_flags_literal_false": true,
+    "no_observation_constructor_or_flag_injection": true,
+    "source_pins_present": true,
+    "wrapper_reuses_existing_assess": true,
+    "normative_25_rows": true,
+    "original_archive_preserved": true
+  },
+  "limitations": "not behavioral tests or a proof of runtime safety"
+}
