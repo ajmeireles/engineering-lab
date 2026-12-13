@@ -1,0 +1,13 @@
+{
+  "checks": {
+    "predecessor_zip": true,
+    "predecessor_manifest": true,
+    "predecessor_bytes": true,
+    "compile_only": true,
+    "inactive": true,
+    "no_borrowed_conversion": true,
+    "no_host_imports": true,
+    "blocked_defaults": true
+  },
+  "limitations": "Static syntax and selected literal/AST checks, no behavioral tests."
+}

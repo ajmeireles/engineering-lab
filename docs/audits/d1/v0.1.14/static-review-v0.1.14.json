@@ -1,0 +1,45 @@
+{
+  "scope": "selected static inspections; not behavioral or independent",
+  "baseline_commit": "0c5fd63f581626459c5020cc6ed59a7baed08378",
+  "baseline_zip_sha256": "5b87c76f7580d6d265c3e36dc63cafab645d848c9df7b6451667bdf2cf9759fb",
+  "baseline_manifest_entries": 75,
+  "published_baseline_union_files": 77,
+  "transfer_records_verified": 53,
+  "changed_modules": [
+    "d1_cgroup_profile.py",
+    "d1_held_schedule.py",
+    "d1_owned_cycle.py",
+    "d1_temporal_review.py"
+  ],
+  "unchanged_baseline_files": 73,
+  "archived_predecessor_modules": 4,
+  "syntax_compiled_without_execution": 16,
+  "checks": {
+    "baseline_and_delta_zip_integrity": true,
+    "both_manifests_complete": true,
+    "transfer_blob_sha1_and_sha256_and_overlap": true,
+    "patch_check_and_application": true,
+    "four_projected_output_hashes": true,
+    "predecessor_bytes_preserved_or_archived": true,
+    "all_current_modules_compile_without_execution": true,
+    "all_enabled_assignments_preserved": true,
+    "legacy_signatures_and_guards_preserved": true,
+    "pure_bodies_equivalent_except_two_intended_calls": true,
+    "native_entrypoints_ast_identical": true,
+    "receipt_classes_ast_identical": true,
+    "no_direct_acquisition_calls_in_four_new_entrypoints": true
+  },
+  "fixtures_specified": 20,
+  "fixtures_executed": 0,
+  "candidate_imported": false,
+  "candidate_executed": false,
+  "independent": false,
+  "limitations": [
+    "Transitive import effects and exhaustive exception paths not proved; shared modules import acquisition dependencies.",
+    "Pure entrypoints operate on typed controlled synthetic data, not arbitrary objects.",
+    "No claim of equivalence for hypothetical enabled combinations; old entrypoints still disabled.",
+    "N01 remediation candidate; no behavioral evidence; N02/N04 pending before QP-01D.",
+    "Manifest history refers to original layouts; historical versions recoverable from unchanged files and archived predecessor modules.",
+    "QP-01A incomplete; no QP-01B authorization."
+  ]
+}

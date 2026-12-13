@@ -1,0 +1,7 @@
+# D1 v0.1.14 — candidate snapshot / INACTIVE / BLOCKED
+
+13/12/2026. Predecessor: GitHub commit 0c5fd63f581626459c5020cc6ed59a7baed08378 and checkpoint 7671831639. N01 delta applied locally to verified v0.1.13; the published qualification plan is retained. The original ZIP is unchanged. The four replaced files are archived under history-v0.1.13; 73 other baseline files are byte-identical. Historical manifests refer to their original layouts; use SHA256SUMS-v0.1.14 for the current snapshot.
+
+Four pure declared-fixture entrypoints reuse original validation bodies, with the two intended pure calls in lifecycle composition. Legacy wrappers stay gated; no native acquisition changes, no activation or authority. See delta-v0.1.14/ and static-review-v0.1.14.json. The 20 fixture specifications remain proposed, not implemented or executed. Compilation is syntax-only; no candidate import or execution. Import effects, actual fixture reachability, and exhaustive exception coverage still need independent review/qualification.
+
+N01 remediation candidate, not closed. N02/N04 before D, N03 E, N05 D. F01–F08 OPEN; B02/B03 BLOCKED B04 PASS WITH LIMITATIONS; I/H/IS, QG, BR, R, IC-R, T16 preserved. QP-01A INCOMPLETE; B–I not authorized. Official progress 12/22 and indicative functional 10/11 unchanged. Financial Master and Coordinator suspended per predecessor. No merge, publication, workflow, runtime, new privileges, installation, agent authentication, inference or additional cost initiated. Publication requires explicit authorization.

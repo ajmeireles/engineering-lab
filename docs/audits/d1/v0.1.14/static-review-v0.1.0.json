@@ -1,0 +1,17 @@
+{
+  "checks": {
+    "syntax_compile_only": true,
+    "imports_allowlist": true,
+    "no_top_level_calls": true,
+    "no_effect_primitives": true,
+    "runtime_and_release_false": true,
+    "normative_25": true,
+    "IS10_two_distinct_locators": true,
+    "baseline_unchanged": true,
+    "all_copies_identical": true
+  },
+  "candidate_executed": false,
+  "candidate_imported": false,
+  "operational_tests": 0,
+  "limitations": "AST checks do not prove correctness, authentication, host isolation or enforcement."
+}

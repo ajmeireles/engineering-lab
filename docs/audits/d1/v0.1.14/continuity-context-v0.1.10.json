@@ -1,0 +1,59 @@
+{
+  "do_not_repeat": [
+    "D0 publication/audit",
+    "D1 v0.1.2 publication",
+    "historical #24/#26",
+    "unaffected historical suites"
+  ],
+  "effective_decisions": {
+    "authority": "DOCUMENTARY_ONLY",
+    "execution_authority": "NONE",
+    "orientation": "CONTINUITY-FIRST",
+    "publish_new_code": false,
+    "scope": "LOCAL_INACTIVE_PREPARATION_ONLY"
+  },
+  "evidence_index": {
+    "classification": "LOCAL_STATIC_ONLY",
+    "prior_zip_sha256": "9ec8648f6fffe45c1279ad78357e620c532cedb49e78e317b347c81ec2653d3d",
+    "temporal_module_sha256": "b9c7b0fe90bd586152bad977361790f8e97180ebc0068cb0a89dff1f4d05f731"
+  },
+  "limitations": [
+    "Manually assembled from pinned references; not automated GitHub discovery or live authorization.",
+    "Revalidate latest issue and authority before work; not a replacement for lab_handover.",
+    "This draft does not claim complete task/decision/evidence history."
+  ],
+  "main_sha": "d4d1960380982486c0a1272987e5efa15d345d97",
+  "next_permitted_action": "Integrate scheduling of regular/proc captures within held lifecycle; inner evidence and independent deadline remain unqualified.",
+  "project_state": {
+    "coordinator": "SUSPENDED",
+    "financial_master": "SUSPENDED",
+    "findings_open": [
+      "D1-CODE-F01",
+      "D1-CODE-F02",
+      "D1-CODE-F03",
+      "D1-CODE-F04",
+      "D1-CODE-F05",
+      "D1-CODE-F06",
+      "D1-CODE-F07",
+      "D1-CODE-F08"
+    ],
+    "gates": {
+      "B02": "BLOCKED",
+      "B03": "BLOCKED",
+      "B04": "PASS WITH LIMITATIONS",
+      "T16": "NO NEW AUTHORIZATION"
+    },
+    "local_candidate": "v0.1.10",
+    "official_progress": "12/22",
+    "published_candidate": "5d059fa7bccda997a08ba0c54c908d959774c9a0",
+    "status": "INACTIVE_PARTIAL",
+    "task": "MLLM-INTEGRATED-SYNTH-01"
+  },
+  "repository": "ajmeireles/engineering-lab",
+  "schema": "MLLM_CONTINUITY_CONTEXT_DRAFT_1",
+  "source_checkpoints": {
+    "d1_previous": "https://github.com/ajmeireles/engineering-lab/issues/10#issuecomment-7670926791",
+    "orientation": "https://github.com/ajmeireles/engineering-lab/issues/10#issuecomment-7670680809",
+    "published_audit": "https://github.com/ajmeireles/engineering-lab/issues/10#issuecomment-7670482798"
+  }
+}

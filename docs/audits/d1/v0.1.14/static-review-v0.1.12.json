@@ -1,0 +1,15 @@
+{
+  "scope": "selected static inspection only",
+  "checks": {
+    "compile_16_modules_without_execution": true,
+    "all_predecessor_bytes_retained": true,
+    "changed_only_four_existing_modules": true,
+    "disabled_entrypoints_preserved": true,
+    "all_run_fixed_calls_have_six_args": true,
+    "held_passes_absolute_deadline": true,
+    "active_cleanup_calls_pass_deadline": true,
+    "manager_pin_still_unqualified": true
+  },
+  "execution": false,
+  "independent": false
+}

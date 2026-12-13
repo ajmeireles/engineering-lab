@@ -1,0 +1,13 @@
+source,source_function,local_function,criteria,scope,status
+#26,parse_properties,parse_properties,I03/H04,strict manager properties and identity,STATIC_ADAPTATION_ONLY
+#26,own_path,own_path,I03/H04,unified cgroup path,STATIC_ADAPTATION_ONLY
+#26,mount_ok,mount_ok,I03/H04,expected cgroup2 mount,STATIC_ADAPTATION_ONLY
+#26,limits_ok,limits_ok,I03/I05/H04,parent ceilings and exact empty child limits,CONFIGURATION_ONLY
+#26,snapshot,binding,I03/H04,identity and manager/kernel NNP plus supervisor membership,RAW_UNAUTHENTICATED
+#26,fixture,inspect_empty_fixture,I03/I05/I06,empty child and before-after stable binding/controller restoration,NO_HELD_CHILD_OR_UNIT_CLEANUP_PROOF
+#24,mapping,NOT_IMPLEMENTED,I02/I03/I04/H02/H03/H05,separate VM historical reference,NOT_TRANSFERABLE
+#26,main,NOT_IMPLEMENTED,I06/H06,manager unit collection independent verification,OPEN
+v0.1.0,assess,assess_with_native_fixture,I01-I07,existing core preserved and no flag injection,BLOCKED
+#24,ranges/mapped/in_ranges/map_verdict,subordinate_id,I02/I03/I04/H02/H03/H05,strict mapping ranges and actual external identity relation,RAW_UNAUTHENTICATED
+#26,fixture,inspect_held_child,I03/I04/I05/H03/H05,new held-child structural relation with mapping and status,NO_OPERATIONAL_PROOF
+#26,main,inspect_manager_absence,I06/H06,proposed independent manager absence record,NO_DESCENDANT_TERMINATION_OR_CLEANUP_PROOF

@@ -1,0 +1,9 @@
+finding,severity,local_delta,remaining,status
+F01,HIGH,role inventory and lease claims,origin/authority not authenticated,OPEN
+F02,HIGH,unique declared lease IDs; ordered intervals,no exclusive FD ownership or anti-TOCTOU proof,OPEN
+F03,HIGH,deadline contract and declared interval validation,no effective deadline or cancellation,OPEN
+F04,HIGH,source-specific qualification contract,no qualified native reads,OPEN
+F05,HIGH,source claims bind payload digest and identity,metadata source remains external,OPEN
+F06,MEDIUM,collector ID and time ordering constraints,no trusted clock or origin,OPEN
+F07,HIGH,process continuity contract,no actual process/barrier/FD evidence,OPEN
+F08,MEDIUM,structured review denial wrapper,behavior and native boundary untested,OPEN

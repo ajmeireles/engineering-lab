@@ -1,0 +1,15 @@
+{
+  "checks": {
+    "predecessor_zip": true,
+    "predecessor_manifest": true,
+    "predecessor_bytes": true,
+    "compile_only": true,
+    "local_import_symbols": true,
+    "inactive_flags": true,
+    "worker_hash_pin": true,
+    "manager_pin_unset": true,
+    "blocked_result_literals": true,
+    "no_listed_os_mutations": true
+  },
+  "limitations": "Static syntax and selected AST checks only; no candidate import, execution, behavioral or operational tests."
+}

@@ -1,0 +1,11 @@
+{
+  "checks": {
+    "prior_bytes": true,
+    "compile_only": true,
+    "inactive": true,
+    "imports_allowlist": true,
+    "no_host_calls": true,
+    "all_receipts_blocked": true
+  },
+  "limitations": "Static only; no candidate execution/import, no behavior or native acquisition verification."
+}

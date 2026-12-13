@@ -1,0 +1,15 @@
+{
+  "scope": "selected static inspections only",
+  "checks": {
+    "predecessor_zip_hash": true,
+    "predecessor_manifest": true,
+    "predecessor_zip_matches_folder": true,
+    "predecessor_bytes_preserved_or_archived": true,
+    "compile_16_modules_without_execution": true,
+    "review_entry_disabled": true,
+    "three_composition_modules_disabled": true,
+    "no_acquisition_calls_in_new_review": true
+  },
+  "execution": false,
+  "independent": false
+}

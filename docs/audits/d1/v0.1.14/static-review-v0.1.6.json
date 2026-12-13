@@ -1,0 +1,15 @@
+{
+  "scope": "static only; no import or execution",
+  "checks": {
+    "prior_archive_exact": true,
+    "prior_39_files_preserved": true,
+    "all_ten_modules_compile_only": true,
+    "single_shared_bounded_reader": true,
+    "proc_uses_shared_reader_and_cleanup": true,
+    "proc_worker_pin": true,
+    "regular_worker_pin": true,
+    "disabled_literal": true,
+    "result_blocked_literal": true
+  },
+  "limitations": "not behavioral tests or operational qualification"
+}

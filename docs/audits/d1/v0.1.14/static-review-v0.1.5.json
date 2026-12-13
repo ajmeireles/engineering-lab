@@ -1,0 +1,14 @@
+{
+  "scope": "static only; no candidate import or execution",
+  "checks": {
+    "prior_files_identical": true,
+    "compile_only_all_nine": true,
+    "disabled_literal": true,
+    "no_process_launch_or_signal": true,
+    "fixed_inventory": true,
+    "no_positional_read": true,
+    "pidfd_and_bracketing_present": true,
+    "authority_flags_false_literal": true
+  },
+  "limitations": "not behavioral tests or source authentication; outer procfs subset only"
+}
