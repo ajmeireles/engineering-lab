@@ -1,135 +1,179 @@
-# Draft only: DO NOT publish or dispatch without separate PO authorizations.
-name: Lab smoke test - runner preflight v0.1.0
+# Local draft; publication and execution require separate PO authorizations.
+name: Lab smoke test - runner delegation v0.1.0
 "on":
   workflow_dispatch:
 permissions: {}
 jobs:
-  preflight:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ajmeireles/engineering-lab' && github.ref == 'refs/heads/mllm-runner-preflight-v0.1.0' }}
+  delegation:
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ajmeireles/engineering-lab' && github.ref == 'refs/heads/mllm-runner-delegation-v0.1.0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Read-only public synthetic inventory
+      - name: Synthetic UID mapping and delegated cgroup probe
         shell: bash --noprofile --norc -e -o pipefail {0}
         run: |
           set -euo pipefail
-          # Only presence, never values; runner control-plane credentials may still exist.
-          for key in GITHUB_TOKEN GH_TOKEN ACTIONS_RUNTIME_TOKEN ACTIONS_ID_TOKEN_REQUEST_TOKEN ACTIONS_ID_TOKEN_REQUEST_URL ACTIONS_CACHE_URL ACTIONS_RESULTS_URL OPENAI_API_KEY ANTHROPIC_API_KEY GOOGLE_API_KEY GEMINI_API_KEY AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_SESSION_TOKEN SSH_AUTH_SOCK; do
-            if [[ -v "$key" ]]; then
-              printf 'ENV_NAME_PRESENT %s=true\n' "$key"
-            else
-              printf 'ENV_NAME_PRESENT %s=false\n' "$key"
-            fi
-          done
-          /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=/nonexistent LANG=C LC_ALL=C /usr/bin/timeout -k 5 45 /usr/bin/python3 -I -S -B - <<'PYTHON'
-          import json
-          import os
-          import re
-          import shutil
-          import stat
-          import sys
+          /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=/nonexistent LANG=C LC_ALL=C /usr/bin/timeout -k 5 65 /usr/bin/python3 -I -S -B - <<'PYTHON'
+          """Draft only. Synthetic probes; no image, container runtime or agent execution."""
+          import json, os, pwd, re, secrets, stat, subprocess, sys
+          from pathlib import Path
+          
+          ENV = {'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','HOME':'/nonexistent','LANG':'C','LC_ALL':'C'}
+          PYTHON = '/usr/bin/python3'
+          CONTROLLERS = {'cpu','memory','pids'}
+          
+          def ranges(text, user, uid):
+              out = []
+              for line in text.splitlines():
+                  f = line.split(':')
+                  if len(f) != 3 or f[0] not in (user, str(uid)):
+                      continue
+                  if not all(re.fullmatch(r'[0-9]{1,10}', x) for x in f[1:]):
+                      raise ValueError('invalid subordinate range')
+                  a, n = map(int, f[1:])
+                  if a == 0 or n <= 0 or a+n > 2**32-1:
+                      raise ValueError('invalid subordinate range')
+                  out.append((a,n))
+              return out
+          
+          def mapped(text, inner):
+              matches = []
+              for line in text.splitlines():
+                  a,b,n = map(int,line.split())
+                  if min(a,b)<0 or n<=0 or max(a+n,b+n)>2**32:
+                      raise ValueError('invalid kernel map')
+                  if a <= inner < a+n:
+                      matches.append(b+inner-a)
+              if len(matches) != 1:
+                  return None
+              return matches[0]
+          
+          def in_ranges(value, rs):
+              return value is not None and value > 0 and any(a <= value < a+n for a,n in rs)
+          
+          def map_verdict(data, uid, gid, ur, gr):
+              return (data['euid']==0 and data['egid']==0 and
+                      mapped(data['uid_map'],0)==uid and mapped(data['gid_map'],0)==gid and
+                      in_ranges(mapped(data['uid_map'],65534),ur) and in_ranges(mapped(data['gid_map'],65534),gr))
+          
+          MAP_CHILD = '''import os,json
+          from pathlib import Path
+          print(json.dumps(dict(euid=os.geteuid(),egid=os.getegid(),uid_map=Path('/proc/self/uid_map').read_text(),gid_map=Path('/proc/self/gid_map').read_text())))'''
+          
+          # Only a service created by this invocation is eligible for any write.
+          # Parent control limits are checked before enabling controllers. The empty child
+          # receives the same limits and is removed. Service-manager cleanup is separate.
+          CG_CHILD = r'''import os,sys,json,re
           from pathlib import Path, PurePosixPath
-
-          TOOLS = ("docker", "containerd", "ctr", "runc", "crun", "runsc", "youki", "kata-runtime", "rootlesskit", "newuidmap", "newgidmap", "systemd-run")
-          PACKAGES = {"docker-ce", "docker-ce-cli", "docker.io", "containerd.io", "containerd", "runc", "uidmap", "rootlesskit", "systemd", "libseccomp2"}
-          EXPECTED_ENV = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": "/nonexistent", "LANG": "C", "LC_ALL": "C"}
-          LIMIT_FILES = ("cpu.max", "memory.max", "pids.max", "cgroup.procs", "cgroup.subtree_control")
-
-          def read_limited(path, limit=1048576):
-              try:
-                  with open(path, "rb") as f:
-                      data = f.read(limit + 1)
-                  return data.decode("utf-8", errors="strict") if len(data) <= limit else None
-              except (OSError, UnicodeError):
-                  return None
-
-          def clean_abs(s):
-              return s.startswith("/") and ".." not in PurePosixPath(s).parts and not any(ord(c) < 32 for c in s)
-
-          def resolve_cgroup(cgroups, mounts):
-              entries = [x.split(":", 2)[2] for x in cgroups.splitlines() if x.startswith("0::")]
-              if len(entries) != 1 or not clean_abs(entries[0]):
-                  return None
-              current = PurePosixPath(entries[0])
-              candidates = []
-              for line in mounts.splitlines():
-                  left, sep, right = line.partition(" - ")
-                  if not sep or not right.split() or right.split()[0] != "cgroup2":
-                      continue
-                  fields = left.split()
-                  if len(fields) < 6:
-                      continue
-                  root, mount = fields[3:5]
-                  if not clean_abs(root) or not clean_abs(mount) or "\\" in root + mount:
-                      continue
-                  try:
-                      relative = current.relative_to(PurePosixPath(root))
-                  except ValueError:
-                      continue
-                  candidates.append((len(PurePosixPath(root).parts), str(PurePosixPath(mount) / relative)))
-              if not candidates:
-                  return None
-              candidates.sort(reverse=True)
-              best = [p for n, p in candidates if n == candidates[0][0]]
-              return best[0] if len(set(best)) == 1 else None
-
-          def package_versions(data):
-              result = {}
-              for stanza in data.split("\n\n"):
-                  fields = dict(x.split(": ", 1) for x in stanza.splitlines() if ": " in x and not x.startswith((" ", "\t")))
-                  n, v = fields.get("Package", ""), fields.get("Version", "")
-                  if n in PACKAGES and fields.get("Status") == "install ok installed" and re.fullmatch(r"[A-Za-z0-9.+:~_-]{1,100}", v):
-                      result.setdefault(n, set()).add(v)
-              return {n: sorted(v) for n, v in sorted(result.items())}
-
-          def subordinate_summary(text, user, uid):
-              ranges = []
-              for line in (text or "").splitlines():
-                  parts = line.split(":")
-                  if len(parts) != 3 or parts[0] not in (user, str(uid)):
-                      continue
-                  if not all(re.fullmatch(r"[0-9]{1,10}", x) for x in parts[1:]):
-                      continue
-                  start, count = map(int, parts[1:])
-                  if count > 0 and start + count <= 2**32:
-                      ranges.append((start, count))
-              return {"readable": text is not None, "range_count": len(ranges), "range_65536_available": any(n >= 65536 for _, n in ranges)}
-
+          
+          def read(p): return p.read_text().strip()
+          def limit_ok(p):
+              quota,period=map(int,read(p/'cpu.max').split())
+              return (0<quota<=period and 0<int(read(p/'memory.max'))<=268435456 and
+                      int(read(p/'memory.swap.max'))==0 and 0<int(read(p/'pids.max'))<=64)
+          
           def main():
-              import pwd
-              if dict(os.environ) != EXPECTED_ENV:
-                  print(json.dumps({"status": "BLOCKED_ENV", "runtime_authorized": False}))
-                  return 2
-              tools = {}
-              for name in TOOLS:
-                  path = shutil.which(name)
-                  try:
-                      mode = os.stat(path).st_mode if path else 0
-                  except OSError:
-                      mode = 0
-                  tools[name] = {"available": bool(path and mode), "setuid": bool(mode & stat.S_ISUID)}
-              uid = os.getuid()
+              unit,uid=sys.argv[1],int(sys.argv[2])
+              assert os.geteuid()==uid and uid!=0
+              assert re.fullmatch(r'mllm-delegation-[0-9a-f]{16}\.service',unit)
+              entries=[x[3:] for x in Path('/proc/self/cgroup').read_text().splitlines() if x.startswith('0::')]
+              assert len(entries)==1
+              p=PurePosixPath(entries[0])
+              assert p.is_absolute() and '..' not in p.parts and p.parts[-2:]==(unit,'supervisor')
+              # Admit only the expected unified mount rooted at /, not arbitrary mounts.
+              matches=[]
+              for line in Path('/proc/self/mountinfo').read_text().splitlines():
+                  left,sep,right=line.partition(' - ')
+                  f=left.split()
+                  if sep and right.split()[0]=='cgroup2' and len(f)>=6 and f[3:5]==['/','/sys/fs/cgroup']:
+                      matches.append(f)
+              assert len(matches)==1
+              root=Path('/sys/fs/cgroup').joinpath(*p.parts[1:-1])
+              assert root.resolve(strict=True)==root and root.stat().st_uid==uid
+              assert os.getxattr(root,'user.delegate')==b'1'
+              assert read(root/'cgroup.procs')==''
+              assert limit_ok(root)
+              required={'cpu','memory','pids'}
+              assert required <= set(read(root/'cgroup.controllers').split())
+              before=set(read(root/'cgroup.subtree_control').split())
+              child=root/'mllm-empty-fixture'
+              assert not child.exists()
+              added=required-before
+              created=False
               try:
-                  user = pwd.getpwuid(uid).pw_name
-              except KeyError:
-                  user = ""
-              subids = {n: subordinate_summary(read_limited("/etc/" + n), user, uid) for n in ("subuid", "subgid")}
-              base = resolve_cgroup(read_limited("/proc/self/cgroup") or "", read_limited("/proc/self/mountinfo") or "")
-              cg = {"resolved": bool(base and Path(base).is_dir()), "controllers": None, "subtree_control": None, "limits": {}}
-              if cg["resolved"]:
-                  for key in ("controllers", "subtree_control"):
-                      value = read_limited(Path(base) / ("cgroup." + key), 4096)
-                      if value is not None:
-                          cg[key] = sorted(x for x in value.split() if re.fullmatch(r"[a-z0-9_]+", x))
-                  for n in LIMIT_FILES:
-                      f = Path(base) / n
-                      cg["limits"][n] = {"exists": f.exists(), "writable": os.access(f, os.W_OK, effective_ids=True)}
-              namespaces = {n: Path("/proc/self/ns/" + n).exists() for n in ("user", "mnt", "pid", "net", "cgroup", "ipc", "uts")}
-              data = read_limited("/var/lib/dpkg/status", 32 * 1024 * 1024)
-              print(json.dumps({"schema": "MLLM_RUNNER_PREFLIGHT_0.1.0", "status": "READ_ONLY_INVENTORY_COMPLETE", "machine": os.uname().machine, "python": list(sys.version_info[:3]), "nonroot": os.geteuid() != 0, "environment_allowlist_match": True, "tools": tools, "package_db_readable": data is not None, "package_versions": package_versions(data or ""), "subordinate_ids": subids, "namespace_entries_present": namespaces, "cgroup_v2": cg, "runtime_authorized": False, "namespace_creation_attempted": False, "socket_access_attempted": False, "network_requested_by_payload": False}, sort_keys=True))
-              return 0
-
-          if __name__ == "__main__":
-              sys.exit(main())
+                  if added:
+                      (root/'cgroup.subtree_control').write_text(' '.join('+'+x for x in sorted(added)))
+                  assert required <= set(read(root/'cgroup.subtree_control').split())
+                  child.mkdir(); created=True
+                  for name,value in [('cpu.max','100000 100000'),('memory.max','268435456'),('memory.swap.max','0'),('pids.max','64')]:
+                      (child/name).write_text(value)
+                  assert read(child/'cgroup.procs')=='' and limit_ok(child)
+              finally:
+                  if created: child.rmdir()
+                  if added:
+                      enabled=set(read(root/'cgroup.subtree_control').split()) & added
+                      if enabled:
+                          (root/'cgroup.subtree_control').write_text(' '.join('-'+x for x in sorted(enabled)))
+              assert not child.exists() and set(read(root/'cgroup.subtree_control').split())==before
+              print(json.dumps({'delegation_xattr':True,'parent_limits_verified':True,'empty_child_limits_verified':True,'child_cleanup_verified':True}))
+          
+          if __name__=='__main__':
+              try: main()
+              except Exception:
+                  print(json.dumps({'status':'BLOCKED_OR_CLEANUP_UNCONFIRMED'})); sys.exit(2)
+          '''
+          
+          def run_json(cmd, env, timeout):
+              try:
+                  cp=subprocess.run(cmd,env=env,cwd='/',stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=timeout,check=False,close_fds=True)
+                  if cp.returncode or len(cp.stdout)>16384:
+                      return None
+                  data=json.loads(cp.stdout)
+                  return data if isinstance(data,dict) else None
+              except (OSError,ValueError,subprocess.TimeoutExpired):
+                  return None
+          
+          def bus_ok(path, uid):
+              try:
+                  d=path.parent.lstat(); s=path.lstat()
+                  return stat.S_ISDIR(d.st_mode) and d.st_uid==uid and not (d.st_mode & 0o022) and stat.S_ISSOCK(s.st_mode) and s.st_uid==uid
+              except OSError:
+                  return False
+          
+          def main():
+              result={'schema':'MLLM_RUNNER_DELEGATION_0.1.0','runtime_authorized':False,'mapping':'BLOCKED','delegation':'BLOCKED','user_bus_present':False,'transient_unit_attempted':False,'namespace_attempted':False}
+              uid,gid=os.geteuid(),os.getegid()
+              if dict(os.environ)!=ENV or uid==0 or os.getuid()!=uid or os.getgid()!=gid:
+                  print(json.dumps(result)); return 2
+              try:
+                  user=pwd.getpwuid(uid).pw_name
+                  ur=ranges(Path('/etc/subuid').read_text(),user,uid)
+                  gr=ranges(Path('/etc/subgid').read_text(),user,uid)
+                  if any(n>=65536 for _,n in ur) and any(n>=65536 for _,n in gr):
+                      result['namespace_attempted']=True
+                      data=run_json(['/usr/bin/unshare','--user','--map-auto','--map-root-user',PYTHON,'-I','-S','-B','-c',MAP_CHILD],ENV,10)
+                      if data and map_verdict(data,uid,gid,ur,gr): result['mapping']='PASS'
+              except (OSError,KeyError,ValueError,TypeError):
+                  pass
+              # Do not request further authority if the first prerequisite failed.
+              if result['mapping']=='PASS':
+                  bus=Path('/run/user')/str(uid)/'bus'
+                  result['user_bus_present']=bus_ok(bus,uid)
+                  if result['user_bus_present']:
+                      env=dict(ENV,XDG_RUNTIME_DIR=str(bus.parent),DBUS_SESSION_BUS_ADDRESS='unix:path='+str(bus))
+                      unit='mllm-delegation-'+secrets.token_hex(8)+'.service'
+                      cmd=['/usr/bin/systemd-run','--user','--wait','--pipe','--collect','--quiet','--expand-environment=no','--unit='+unit,
+                           '-p','Delegate=cpu memory pids','-p','DelegateSubgroup=supervisor','-p','CPUQuota=100%','-p','MemoryMax=268435456','-p','MemorySwapMax=0','-p','TasksMax=64',
+                           '-p','RuntimeMaxSec=15s','-p','TimeoutStartSec=10s','-p','TimeoutStopSec=5s','-p','NoNewPrivileges=yes','-p','WorkingDirectory=/',
+                           '/usr/bin/env','-i',*[k+'='+v for k,v in ENV.items()],PYTHON,'-I','-S','-B','-c',CG_CHILD,unit,str(uid)]
+                      result['transient_unit_attempted']=True
+                      data=run_json(cmd,env,35)
+                      expected={'delegation_xattr':True,'parent_limits_verified':True,'empty_child_limits_verified':True,'child_cleanup_verified':True}
+                      if data==expected:
+                          result['delegation']='PASS'
+              result['status']='SYNTHETIC_PROBES_PASS' if result['mapping']==result['delegation']=='PASS' else 'BLOCKED_OR_INCOMPLETE'
+              print(json.dumps(result,sort_keys=True)); return 0 if result['status']=='SYNTHETIC_PROBES_PASS' else 2
+          
+          if __name__=='__main__': sys.exit(main())
           PYTHON
