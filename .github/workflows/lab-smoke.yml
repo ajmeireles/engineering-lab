@@ -1,73 +1,26 @@
 # Local draft; publication and execution require separate PO authorizations.
-name: Lab smoke test - runner delegation diagnostic v0.1.0
+name: Lab smoke test - runner cgroup evidence v0.1.0
 "on":
   workflow_dispatch:
 permissions: {}
 jobs:
   delegation:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ajmeireles/engineering-lab' && github.ref == 'refs/heads/mllm-runner-delegation-diagnostic-v0.1.0' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ajmeireles/engineering-lab' && github.ref == 'refs/heads/mllm-runner-cg-evidence-v0.1.0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Read-only diagnostic of transient user unit
+      - name: Bound synthetic empty cgroup fixture
         shell: bash --noprofile --norc -e -o pipefail {0}
         run: |
           set -euo pipefail
           /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=/nonexistent LANG=C LC_ALL=C /usr/bin/timeout -k 5 65 /usr/bin/python3 -I -S -B - <<'PYTHON'
-          """Diagnostic-only draft. One transient user unit; no namespace or cgroup writes by payload."""
+          """MLLM-CG-EVIDENCE-02: local draft, synthetic empty fixture only."""
           import json, os, re, secrets, stat, subprocess, sys
           from pathlib import Path
-          
           ENV = {'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','HOME':'/nonexistent','LANG':'C','LC_ALL':'C'}
-          SCHEMA = 'MLLM_RUNNER_DELEGATION_DIAGNOSTIC_0.1.0'
-          STAGES = ('identity','unit_path','mount','owner','delegate_xattr','empty_parent','parent_limits','controllers','access')
-          CHILD = r'''import json, os, re, sys
-          from pathlib import Path, PurePosixPath
-          
-          def main():
-              report={'schema':'MLLM_DELEGATION_CHILD_0.1.0','checks':{},'failed_stage':None,'error_kind':None}
-              stage='identity'
-              try:
-                  unit,uid=sys.argv[1],int(sys.argv[2])
-                  if os.geteuid()!=uid or uid==0 or not re.fullmatch(r'mllm-delegation-[0-9a-f]{16}\.service',unit): raise ValueError()
-                  report['checks'][stage]=True
-                  stage='unit_path'
-                  entries=[x[3:] for x in Path('/proc/self/cgroup').read_text().splitlines() if x.startswith('0::')]
-                  if len(entries)!=1: raise ValueError()
-                  p=PurePosixPath(entries[0])
-                  if not p.is_absolute() or '..' in p.parts or p.parts[-2:]!=(unit,'supervisor'): raise ValueError()
-                  report['checks'][stage]=True
-                  stage='mount'
-                  matches=[]
-                  for line in Path('/proc/self/mountinfo').read_text().splitlines():
-                      left,sep,right=line.partition(' - '); f=left.split()
-                      if sep and right.split() and right.split()[0]=='cgroup2' and len(f)>=6 and f[3:5]==['/','/sys/fs/cgroup']: matches.append(f)
-                  if len(matches)!=1: raise ValueError()
-                  report['checks'][stage]=True
-                  root=Path('/sys/fs/cgroup').joinpath(*p.parts[1:-1])
-                  stage='owner'
-                  if root.resolve(strict=True)!=root or root.stat().st_uid!=uid: raise ValueError()
-                  report['checks'][stage]=True
-                  # Observe independent prerequisites even if one fails. No writes.
-                  for stage in ('delegate_xattr','empty_parent','parent_limits','controllers','access'):
-                      try:
-                          if stage=='delegate_xattr': ok=os.getxattr(root,'user.delegate')==b'1'
-                          elif stage=='empty_parent': ok=(root/'cgroup.procs').read_text().strip()==''
-                          elif stage=='parent_limits':
-                              q,pd=map(int,(root/'cpu.max').read_text().split())
-                              ok=(0<q<=pd and 0<int((root/'memory.max').read_text())<=268435456 and int((root/'memory.swap.max').read_text())==0 and 0<int((root/'pids.max').read_text())<=64)
-                          elif stage=='controllers': ok={'cpu','memory','pids'}<=set((root/'cgroup.controllers').read_text().split())
-                          else: ok=os.access(root,os.W_OK|os.X_OK,effective_ids=True) and os.access(root/'cgroup.subtree_control',os.W_OK,effective_ids=True)
-                          report['checks'][stage]=bool(ok)
-                      except (OSError,ValueError): report['checks'][stage]=False
-              except (OSError,ValueError,TypeError) as e:
-                  report['checks'][stage]=False
-                  report['failed_stage']=stage
-                  report['error_kind']='OS_ERROR' if isinstance(e,OSError) else 'VALIDATION_ERROR'
-              print(json.dumps(report,sort_keys=True))
-          if __name__=='__main__': main()
-          '''
+          SCHEMA = 'MLLM_RUNNER_CG_EVIDENCE_0.1.0'
+          CHILD = '"""Synthetic empty cgroup fixture only. No process migration or runtime execution."""\nimport errno, json, os, re, stat, subprocess, sys\nfrom pathlib import Path, PurePosixPath\n\nENV={\'PATH\':\'/usr/bin:/bin:/usr/sbin:/sbin\',\'HOME\':\'/nonexistent\',\'LANG\':\'C\',\'LC_ALL\':\'C\'}\nREQUIRED={\'cpu\',\'memory\',\'pids\'}\nPROPS=(\'Id\',\'Transient\',\'ActiveState\',\'MainPID\',\'ControlGroup\',\'InvocationID\',\'Delegate\',\'DelegateControllers\',\'DelegateSubgroup\',\'NoNewPrivileges\')\nLIMITS={\'cpu.max\':\'100000 100000\',\'memory.max\':\'268435456\',\'memory.swap.max\':\'0\',\'pids.max\':\'64\'}\nUNIT_RE=r\'mllm-delegation-[0-9a-f]{16}\\.service\'\n\ndef require(ok):\n    if not ok: raise ValueError(\'check failed\')\n\ndef bus_env(uid):\n    bus=Path(\'/run/user\')/str(uid)/\'bus\'\n    d=bus.parent.lstat(); s=bus.lstat()\n    require(stat.S_ISDIR(d.st_mode) and d.st_uid==uid and not(d.st_mode&0o022) and stat.S_ISSOCK(s.st_mode) and s.st_uid==uid)\n    return dict(ENV,XDG_RUNTIME_DIR=str(bus.parent),DBUS_SESSION_BUS_ADDRESS=\'unix:path=\'+str(bus))\n\ndef parse_properties(text,unit,pid,cgroup):\n    values={}\n    for line in text.splitlines():\n        key,sep,value=line.partition(\'=\')\n        require(sep and key in PROPS and key not in values)\n        values[key]=value\n    require(set(values)==set(PROPS))\n    for k,v in {\'Id\':unit,\'Transient\':\'yes\',\'ActiveState\':\'active\',\'MainPID\':str(pid),\'ControlGroup\':cgroup,\'Delegate\':\'yes\',\'DelegateSubgroup\':\'supervisor\',\'NoNewPrivileges\':\'yes\'}.items():\n        require(values[k]==v)\n    require(set(values[\'DelegateControllers\'].split())==REQUIRED)\n    require(re.fullmatch(r\'[0-9a-f]{32}\',values[\'InvocationID\']) and int(values[\'InvocationID\'],16)!=0)\n    return values\n\ndef manager(unit,pid,cgroup,uid):\n    cp=subprocess.run([\'/usr/bin/systemctl\',\'--user\',\'--no-pager\',\'show\',*[f\'--property={x}\' for x in PROPS],\'--\',unit],env=bus_env(uid),cwd=\'/\',stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=2,check=False,close_fds=True)\n    require(cp.returncode==0 and len(cp.stdout)<=8192 and not cp.stderr)\n    return parse_properties(cp.stdout.decode(\'utf-8\'),unit,pid,cgroup)\n\ndef own_path(text,unit):\n    entries=[x[3:] for x in text.splitlines() if x.startswith(\'0::\')]\n    require(len(entries)==1)\n    p=PurePosixPath(entries[0]); require(p.is_absolute() and \'..\' not in p.parts and p.parts[-2:]==(unit,\'supervisor\') and str(p)==entries[0])\n    return p\n\ndef mount_ok(text):\n    matches=[]\n    for line in text.splitlines():\n        left,sep,right=line.partition(\' - \'); f=left.split()\n        if sep and right.split() and right.split()[0]==\'cgroup2\' and len(f)>=6 and f[3:5]==[\'/\',\'/sys/fs/cgroup\']: matches.append(f)\n    return len(matches)==1\n\ndef read(fd,name):\n    with os.fdopen(os.open(name,os.O_RDONLY|os.O_NOFOLLOW,dir_fd=fd),\'r\',encoding=\'ascii\') as f:\n        data=f.read(65537)\n    require(len(data)<=65536)\n    return data.strip()\n\ndef write(fd,name,value):\n    require(name in {*LIMITS,\'cgroup.subtree_control\'})\n    data=value.encode(\'ascii\')\n    f=os.open(name,os.O_WRONLY|os.O_NOFOLLOW,dir_fd=fd)\n    try: require(os.write(f,data)==len(data))\n    finally: os.close(f)\n\ndef limits_ok(values,exact=False):\n    q,p=map(int,values[\'cpu.max\'].split()); m=int(values[\'memory.max\']); s=int(values[\'memory.swap.max\']); n=int(values[\'pids.max\'])\n    return (0<q<=p and 0<m<=268435456 and s==0 and 0<n<=64) and (not exact or values==LIMITS)\n\ndef limits(fd,exact=False): return limits_ok({k:read(fd,k) for k in LIMITS},exact)\n\ndef marker(fd):\n    try:\n        require(os.getxattr(fd,\'user.delegate\')==b\'1\'); return \'PRESENT_ONE\'\n    except OSError as e:\n        if e.errno==errno.ENODATA: return \'ABSENT\'\n        raise\n\ndef ident(st): return (st.st_dev,st.st_ino,st.st_uid)\n\ndef snapshot(fd,root,unit,uid):\n    pid=os.getpid(); p=own_path(Path(\'/proc/self/cgroup\').read_text(),unit)\n    require(str(root)==str(Path(\'/sys/fs/cgroup\').joinpath(*p.parts[1:-1])))\n    require(root.resolve(strict=True)==root and ident(root.stat())==ident(os.fstat(fd)) and os.fstat(fd).st_uid==uid)\n    require(mount_ok(Path(\'/proc/self/mountinfo\').read_text()))\n    require(read(fd,\'cgroup.type\')==\'domain\' and read(fd,\'cgroup.procs\')==\'\')\n    parent_limits={k:read(fd,k) for k in LIMITS}\n    controllers=set(read(fd,\'cgroup.controllers\').split())\n    require(limits_ok(parent_limits) and REQUIRED<=controllers)\n    require(os.access(root,os.W_OK|os.X_OK,effective_ids=True) and os.access(root/\'cgroup.subtree_control\',os.W_OK,effective_ids=True))\n    # Only the supervisor subgroup may exist before/after this synthetic fixture.\n    require({n for n in os.listdir(fd) if stat.S_ISDIR(os.stat(n,dir_fd=fd,follow_symlinks=False).st_mode)}=={\'supervisor\'})\n    properties=manager(unit,pid,str(p.parent),uid)\n    require((root/\'supervisor/cgroup.procs\').read_text().split()==[str(pid)])\n    return (properties,ident(os.fstat(fd)),marker(fd),set(read(fd,\'cgroup.subtree_control\').split()),parent_limits,controllers)\n\ndef fixture(fd,root,unit,uid,report):\n    before=snapshot(fd,root,unit,uid); report[\'binding_before\']=True; report[\'marker\']=before[2]\n    original=before[3]; added=REQUIRED-original; expected=original|REQUIRED\n    child=\'mllm-empty-fixture\'; cfd=None; created=False; child_id=None; touched=False\n    try:\n        # Recheck binding immediately before the first write.\n        require(snapshot(fd,root,unit,uid)==before)\n        if added:\n            touched=True; write(fd,\'cgroup.subtree_control\',\' \'.join(\'+\'+x for x in sorted(added)))\n        require(set(read(fd,\'cgroup.subtree_control\').split())==expected)\n        os.mkdir(child,mode=0o700,dir_fd=fd); created=True\n        cfd=os.open(child,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW,dir_fd=fd); child_id=ident(os.fstat(cfd))\n        require(child_id[2]==uid and read(cfd,\'cgroup.type\')==\'domain\' and read(cfd,\'cgroup.procs\')==\'\')\n        for k,v in LIMITS.items(): write(cfd,k,v)\n        require(limits(cfd,True) and read(cfd,\'cgroup.procs\')==\'\')\n        report[\'empty_child_limits\']=True\n    finally:\n        # Never remove a different object or alter unexpected controller changes.\n        try:\n            if created:\n                require(cfd is not None and ident(os.stat(child,dir_fd=fd,follow_symlinks=False))==child_id and read(cfd,\'cgroup.procs\')==\'\')\n                os.rmdir(child,dir_fd=fd)\n            if touched:\n                current=set(read(fd,\'cgroup.subtree_control\').split())\n                require(original<=current<=expected)\n                enabled=current-original\n                if enabled: write(fd,\'cgroup.subtree_control\',\' \'.join(\'-\'+x for x in sorted(enabled)))\n            require(child not in os.listdir(fd) and set(read(fd,\'cgroup.subtree_control\').split())==original)\n            report[\'fixture_cleanup\']=True\n        finally:\n            if cfd is not None: os.close(cfd)\n    require(snapshot(fd,root,unit,uid)==before); report[\'binding_after\']=True\n\ndef main():\n    report={\'schema\':\'MLLM_CG_EVIDENCE_CHILD_0.1.0\',\'binding_before\':False,\'marker\':\'UNVERIFIED\',\'empty_child_limits\':False,\'fixture_cleanup\':False,\'binding_after\':False,\'status\':\'BLOCKED\'}\n    fd=None\n    try:\n        unit,uid=sys.argv[1],int(sys.argv[2]); require(re.fullmatch(UNIT_RE,unit) and uid!=0 and os.getuid()==os.geteuid()==uid and dict(os.environ)==ENV)\n        p=own_path(Path(\'/proc/self/cgroup\').read_text(),unit); root=Path(\'/sys/fs/cgroup\').joinpath(*p.parts[1:-1])\n        fd=os.open(root,os.O_RDONLY|os.O_DIRECTORY|os.O_NOFOLLOW)\n        fixture(fd,root,unit,uid,report); report[\'status\']=\'SYNTHETIC_FIXTURE_PASS\'\n    except (OSError,ValueError,TypeError,subprocess.TimeoutExpired): pass\n    finally:\n        if fd is not None: os.close(fd)\n    print(json.dumps(report,sort_keys=True)); return 0 if report[\'status\']==\'SYNTHETIC_FIXTURE_PASS\' else 2\nif __name__==\'__main__\': sys.exit(main())\n'
           
           def bus_ok(path,uid):
               try:
@@ -81,22 +34,22 @@ jobs:
                   if any(t in s for t in terms): return key
               return 'UNCLASSIFIED' if s.strip() else 'NO_STDERR'
           
-          def validate_child(data):
-              if not isinstance(data,dict) or set(data)!={'schema','checks','failed_stage','error_kind'} or data['schema']!='MLLM_DELEGATION_CHILD_0.1.0': return None
-              c=data['checks']; f=data['failed_stage']; e=data['error_kind']
-              if not isinstance(c,dict) or not set(c)<=set(STAGES) or not all(type(v) is bool for v in c.values()): return None
-              if f is None:
-                  if e is not None or set(c)!=set(STAGES) or not all(c[x] for x in STAGES[:4]): return None
-              elif f not in STAGES[:4] or e not in ('OS_ERROR','VALIDATION_ERROR') or c.get(f) is not False or set(c)!=set(STAGES[:STAGES.index(f)+1]) or not all(c[x] for x in STAGES[:STAGES.index(f)]): return None
-              return {'checks':c,'failed_stage':f,'error_kind':e}
-          
           def command(unit,uid):
               return ['/usr/bin/systemd-run','--user','--wait','--pipe','--collect','--quiet','--expand-environment=no','--unit='+unit,
                       '-p','Delegate=cpu memory pids','-p','DelegateSubgroup=supervisor','-p','CPUQuota=100%','-p','MemoryMax=268435456','-p','MemorySwapMax=0','-p','TasksMax=64','-p','RuntimeMaxSec=15s','-p','TimeoutStartSec=10s','-p','TimeoutStopSec=5s','-p','NoNewPrivileges=yes','-p','WorkingDirectory=/',
                       '/usr/bin/env','-i',*[k+'='+v for k,v in ENV.items()],'/usr/bin/python3','-I','-S','-B','-c',CHILD,unit,str(uid)]
           
+          def validate_child(data):
+              keys={'schema','binding_before','marker','empty_child_limits','fixture_cleanup','binding_after','status'}
+              if not isinstance(data,dict) or set(data)!=keys or data['schema']!='MLLM_CG_EVIDENCE_CHILD_0.1.0': return None
+              if data['marker'] not in ('UNVERIFIED','PRESENT_ONE','ABSENT') or data['status'] not in ('BLOCKED','SYNTHETIC_FIXTURE_PASS'): return None
+              flags=('binding_before','empty_child_limits','fixture_cleanup','binding_after')
+              if not all(type(data[k]) is bool for k in flags): return None
+              if data['status']=='SYNTHETIC_FIXTURE_PASS' and (not all(data[k] for k in flags) or data['marker']=='UNVERIFIED'): return None
+              return data
+          
           def main():
-              result={'schema':SCHEMA,'runtime_authorized':False,'namespace_attempted':False,'cgroup_file_writes_attempted':False,'transient_unit_attempted':False,'status':'BLOCKED_ENV'}
+              result={'schema':SCHEMA,'runtime_authorized':False,'namespace_attempted':False,'transient_unit_attempted':False,'status':'BLOCKED_ENV','unit_cleanup_verified':False}
               uid=os.geteuid()
               if dict(os.environ)!=ENV or uid==0 or uid!=os.getuid() or os.getegid()!=os.getgid():
                   print(json.dumps(result)); return 2
@@ -115,10 +68,10 @@ jobs:
                       try: child=validate_child(json.loads(cp.stdout))
                       except (ValueError,UnicodeError): pass
                   result['child_report']=child
-                  result['status']='DIAGNOSTIC_COMPLETE' if cp.returncode==0 and child is not None else 'BLOCKED_UNIT_OR_REPORT'
+                  result['status']='SYNTHETIC_FIXTURE_PASS' if cp.returncode==0 and child is not None and child['status']=='SYNTHETIC_FIXTURE_PASS' else 'BLOCKED_OR_INCOMPLETE'
               except subprocess.TimeoutExpired: result['status']='BLOCKED_TIMEOUT_CLEANUP_UNCONFIRMED'
               except OSError: result['status']='BLOCKED_SYSTEMD_EXEC'
-              # No raw stderr/stdout, no paths, no unit names or credentials in logs.
-              print(json.dumps(result,sort_keys=True)); return 0 if result['status']=='DIAGNOSTIC_COMPLETE' else 2
+              # Unit collection requested, not independently attested. Never emit raw streams.
+              print(json.dumps(result,sort_keys=True)); return 0 if result['status']=='SYNTHETIC_FIXTURE_PASS' else 2
           if __name__=='__main__': sys.exit(main())
           PYTHON
