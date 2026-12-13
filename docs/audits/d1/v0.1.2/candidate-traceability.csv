@@ -1,0 +1,26 @@
+﻿gate,locator,candidate_stage,status,remaining_evidence
+I01,v0.1.3:L22,PREFLIGHT,NOT_IMPLEMENTATION_EQUIVALENCE,#26 runner image only; actual binary inventory and provenance missing
+I02,v0.1.3:L23,BOOTSTRAP/SUPERVISOR,NOT_IMPLEMENTATION_EQUIVALENCE,7663628690 design only; separate authorization required
+I03,v0.1.3:L24,HANDOFF/SUPERVISOR/CHILD_HELD,NOT_IMPLEMENTATION_EQUIVALENCE,#24 mapping and #26 binding in different VMs; integrated observation missing
+I04,v0.1.3:L25,CHILD_HELD,NOT_IMPLEMENTATION_EQUIVALENCE,#24 mapping only; effective identity and exclusive authority missing
+I05,v0.1.3:L26,SUPERVISOR/CHILD_HELD,NOT_IMPLEMENTATION_EQUIVALENCE,#26 empty child readback only; membership and enforcement missing
+I06,v0.1.3:L27,CLEANUP,NOT_IMPLEMENTATION_EQUIVALENCE,#26 child cleanup only; unit cleanup not verified
+I07,v0.1.3:L28,PREFLIGHT/RECEIPT,NOT_IMPLEMENTATION_EQUIVALENCE,A291/Q14/D3.2 historical budgets; integrated receipt and current financial condition missing
+H01,v0.1.3:L29,PREFLIGHT,NOT_IMPLEMENTATION_EQUIVALENCE,#26 runner image only; supplier binding not proved
+H02,v0.1.3:L30,BOOTSTRAP,NOT_IMPLEMENTATION_EQUIVALENCE,7663628690 design only; bootstrap not authorized
+H03,v0.1.3:L31,HANDOFF,NOT_IMPLEMENTATION_EQUIVALENCE,7663628690 handoff candidate not demonstrated
+H04,v0.1.3:L32,SUPERVISOR,NOT_IMPLEMENTATION_EQUIVALENCE,#26 composite binding in separate VM; integrated NNP evidence missing
+H05,v0.1.3:L33,CHILD_HELD,NOT_IMPLEMENTATION_EQUIVALENCE,#24 maps only; subordinate identity before release not demonstrated
+H06,v0.1.3:L34,CLEANUP,NOT_IMPLEMENTATION_EQUIVALENCE,#26 child cleanup only; both units and FDs pending
+H07,v0.1.3:L35,PREFLIGHT/RECEIPT,NOT_IMPLEMENTATION_EQUIVALENCE,7660925035 historical reconciliation; integrated receipt pending
+IS10,v0.1.3:L40,ALL_GATES_SEPARATE_AUTHORIZATION,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS01,v0.1.3:L41,PREFLIGHT,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS02,v0.1.3:L42,BOOTSTRAP,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS03,v0.1.3:L43,HANDOFF/CHILD_HELD,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS04,v0.1.3:L44,SUPERVISOR/CHILD_HELD,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS05,v0.1.3:L45,SUPERVISOR/CHILD_HELD,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS06,v0.1.3:L46,HANDOFF/SUPERVISOR,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS07,v0.1.3:L47,SEPARATE_AUTHORIZATION,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS08,v0.1.3:L48,CLEANUP,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS09,v0.1.3:L49,CHILD_HELD/RECEIPT,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
+IS10,v0.1.3:L50,ALL_GATES_SEPARATE_AUTHORIZATION,NOT_IMPLEMENTATION_EQUIVALENCE,See linked I/H and historical requirements
