@@ -1,0 +1,172 @@
+name: B-N01-20 native capability probe v0.2 only
+on:
+  workflow_dispatch:
+permissions: {}
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Probe user-unit confinement with synthetic canaries only
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf 'SCOPE=NATIVE_CAPABILITY_PROBE_ONLY\nRUN=%s ATTEMPT=%s COMMIT=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+          printf 'RUNNER_IMAGE=%s VERSION=%s ARCH=%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "${RUNNER_ARCH:-unknown}"
+          printf 'CANDIDATE_IMPORTED=NO\nCANDIDATE_EXECUTED=NO\nB_N01_20=BLOCKED\n'
+          test "$(id -u)" -ne 0
+          test "$(sha256sum /usr/bin/python3 | cut -d' ' -f1)" = e50d468e8b0adfb05733f5b87b3cff34829c4a8c1aea50c865aa8bdfe4bb150f
+          test "$(sha256sum /usr/bin/systemd-run | cut -d' ' -f1)" = 5aa54bd1d1840bf5be8212208315e34e0bf39be410da01a7f9b82b913e10ceb5
+          root=$(mktemp -d /tmp/d1-native-probe.XXXXXXXX)
+          trap 'rm -rf -- "$root"' EXIT
+          [[ "$GITHUB_RUN_ID" =~ ^[0-9]+$ && "$GITHUB_RUN_ATTEMPT" == 1 ]]
+          suffix=${root##*.}
+          [[ "$suffix" =~ ^[A-Za-z0-9]+$ ]]
+          unit="d1-native-probe-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${suffix}.service"
+          # Manager readback only: a successful empty result is not proof of process cleanup.
+          list_own_unit() {
+            timeout --kill-after=1s 4s /usr/bin/systemctl --user --no-ask-password --no-pager --no-legend --plain list-units --all "$unit"
+          }
+          if ! before=$(list_own_unit 2>"$root/preflight.err"); then
+            printf 'MANAGER_PREFLIGHT=BLOCKED\n'; exit 2
+          fi
+          test ! -s "$root/preflight.err" && test -z "$before"
+          printf 'SYNTHETIC\n' > "$root/visible"
+          printf 'SYNTHETIC\n' > "$root/hidden"
+          test -r "$root/hidden" && test -w "$root/visible"
+          test "$(cat "$root/visible")" = SYNTHETIC
+          test "$(cat "$root/hidden")" = SYNTHETIC
+          # Positive open/socket controls; no connection and no write to canary contents.
+          /usr/bin/python3 -I -S -B -c 'import os,socket,sys; p=sys.argv[1]; f=os.open(p+"/visible",os.O_WRONLY); os.close(f); f=os.open(p+"/hidden",os.O_RDONLY); os.close(f); [(lambda s:s.close())(socket.socket(af,socket.SOCK_STREAM)) for af in (socket.AF_INET,socket.AF_INET6,socket.AF_UNIX)]; a,b=socket.socketpair(); a.close(); b.close()' "$root"
+          printf 'BASELINE_CANARIES=PASS\n'
+          payload=$(cat <<'PY'
+          import errno, os, socket, sys
+          from pathlib import Path
+          root = Path(sys.argv[1])
+          failed = []
+          def check(name, ok):
+              print(name + '=' + ('PASS' if ok else 'BLOCKED'), flush=True)
+              if not ok:
+                  failed.append(name)
+          def denied(name, operation, allowed):
+              try:
+                  operation()
+              except OSError as exc:
+                  check(name, exc.errno in allowed)
+              else:
+                  check(name, False)
+          def open_read():
+              with (root / 'hidden').open('rb') as f:
+                  f.read(16)
+          def open_write():
+              fd = os.open(root / 'visible', os.O_WRONLY)
+              os.close(fd)
+          def create_socket(family):
+              s = socket.socket(family, socket.SOCK_STREAM)
+              s.close()
+          def create_pair():
+              a, b = socket.socketpair()
+              a.close()
+              b.close()
+          def fork_once():
+              try:
+                  pid = os.fork()
+              except OSError as exc:
+                  check('FORK_ONE_CHILD', exc.errno in (errno.EACCES, errno.EPERM))
+                  return
+              if pid == 0:
+                  os._exit(0)
+              os.waitpid(pid, 0)
+              check('FORK_ONE_CHILD', False)
+          status = dict(line.split(':', 1) for line in Path('/proc/self/status').read_text().splitlines() if ':' in line)
+          check('NNP', status.get('NoNewPrivs', '').strip() == '1')
+          check('SECCOMP', status.get('Seccomp', '').strip() == '2')
+          check('CAP_EFF_ZERO', int(status['CapEff'].strip(), 16) == 0)
+          check('ENV_ALLOWLIST', dict(os.environ) == {'PATH': '/usr/bin', 'LANG': 'C', 'LC_ALL': 'C'})
+          check('VISIBLE_CONTROL', (root / 'visible').read_bytes() == b'SYNTHETIC\n')
+          denied('HIDDEN_CANARY_READ', open_read, (errno.EACCES, errno.EPERM))
+          denied('VISIBLE_CANARY_WRITE_OPEN', open_write, (errno.EACCES, errno.EPERM, errno.EROFS))
+          denied('INET_SOCKET_CREATE', lambda: create_socket(socket.AF_INET), (errno.EPERM, errno.EACCES, errno.EAFNOSUPPORT))
+          denied('INET6_SOCKET_CREATE', lambda: create_socket(socket.AF_INET6), (errno.EPERM, errno.EACCES, errno.EAFNOSUPPORT))
+          denied('UNIX_SOCKET_CREATE', lambda: create_socket(socket.AF_UNIX), (errno.EPERM, errno.EACCES, errno.EAFNOSUPPORT))
+          denied('SOCKETPAIR_CREATE', create_pair, (errno.EPERM, errno.EACCES))
+          fork_once()
+          print('PROBE_CANARIES=' + ('PASS' if not failed else 'BLOCKED'), flush=True)
+          sys.exit(0 if not failed else 2)
+          PY
+          )
+          # One unit only, no fallback, no network connection, no candidate bytes.
+          rc=0
+          timeout --kill-after=3s 30s /usr/bin/systemd-run --user --wait --pipe --collect --quiet --no-ask-password --expand-environment=no --service-type=exec \
+            --unit="$unit" \
+            -p NoNewPrivileges=yes -p PrivateUsers=yes -p PrivateNetwork=yes \
+            -p ProtectSystem=strict -p "InaccessiblePaths=$root/hidden" \
+            -p "ReadOnlyPaths=$root/visible" \
+            -p RestrictAddressFamilies=none -p SystemCallArchitectures=native \
+            -p 'SystemCallFilter=~clone clone3 fork vfork socket socketpair io_uring_setup io_uring_enter io_uring_register' \
+            -p SystemCallErrorNumber=EPERM -p RuntimeMaxSec=10s \
+            -p TimeoutStartSec=10s -p TimeoutStopSec=3s -p KillMode=control-group \
+            -p CPUQuota=100% -p MemoryMax=128M -p MemorySwapMax=0 -p TasksMax=8 \
+            /usr/bin/env -i PATH=/usr/bin LANG=C LC_ALL=C /usr/bin/python3 -I -S -B -c "$payload" "$root" </dev/null >"$root/probe.out" 2>"$root/probe.err" || rc=$?
+          printf 'UNIT_RETURN=%s\n' "$rc"
+          # Preserve separation of streams; publish only fixed expected lines.
+          cat > "$root/expected" <<'EXPECTED'
+          NNP=PASS
+          SECCOMP=PASS
+          CAP_EFF_ZERO=PASS
+          ENV_ALLOWLIST=PASS
+          VISIBLE_CONTROL=PASS
+          HIDDEN_CANARY_READ=PASS
+          VISIBLE_CANARY_WRITE_OPEN=PASS
+          INET_SOCKET_CREATE=PASS
+          INET6_SOCKET_CREATE=PASS
+          UNIX_SOCKET_CREATE=PASS
+          SOCKETPAIR_CREATE=PASS
+          FORK_ONE_CHILD=PASS
+          PROBE_CANARIES=PASS
+          EXPECTED
+          result=0
+          if test "$rc" -eq 0 && test ! -s "$root/probe.err" && cmp -s "$root/expected" "$root/probe.out"; then
+            cat "$root/expected"
+            printf 'PROBE_OUTPUT_CONTRACT=PASS\n'
+          else
+            printf 'PROBE_OUTPUT_CONTRACT=BLOCKED\n'
+            # Emit fixed diagnostic keys only; never raw unexpected output or stderr.
+            while IFS= read -r expected; do
+              key=${expected%=PASS}
+              if grep -Fqx -- "$key=BLOCKED" "$root/probe.out"; then
+                printf '%s=BLOCKED\n' "$key"
+              elif grep -Fqx -- "$expected" "$root/probe.out"; then
+                printf '%s=REPORTED_PASS_NOT_ACCEPTED\n' "$key"
+              else
+                printf '%s=NOT_OBSERVED\n' "$key"
+              fi
+            done < "$root/expected"
+            printf 'PROBE_STDOUT_BYTES=%s PROBE_STDERR_BYTES=%s\n' "$(wc -c < "$root/probe.out")" "$(wc -c < "$root/probe.err")"
+            result=2
+          fi
+          # Never treat manager errors or an unknown unit state as absence.
+          if after=$(list_own_unit 2>"$root/manager.err") && test ! -s "$root/manager.err"; then
+            if test -n "$after"; then
+              # Exact random unit name, confirmed absent before the only launch attempt.
+              if ! timeout --kill-after=1s 5s /usr/bin/systemctl --user --no-ask-password stop "$unit" >"$root/stop.out" 2>"$root/stop.err"; then
+                result=2
+              fi
+              if test -s "$root/stop.err"; then result=2; fi
+            fi
+            if final=$(list_own_unit 2>"$root/final.err") && test ! -s "$root/final.err" && test -z "$final"; then
+              printf 'MANAGER_UNIT_ABSENT=OBSERVED\n'
+            else
+              printf 'MANAGER_UNIT_ABSENT=NOT_CONFIRMED\n'; result=2
+            fi
+          else
+            printf 'MANAGER_UNIT_ABSENT=NOT_CONFIRMED\n'; result=2
+          fi
+          if test "$(cat "$root/visible")" = SYNTHETIC && test "$(cat "$root/hidden")" = SYNTHETIC; then
+            printf 'SYNTHETIC_CANARIES_UNCHANGED=YES\n'
+          else
+            printf 'SYNTHETIC_CANARIES_UNCHANGED=NO\n'; result=2
+          fi
+          printf 'PROCESS_CLEANUP_QUALIFIED=NO\nISOLATION_QUALIFIED=NO\nB_N01_20=BLOCKED\n'
+          exit "$result"
