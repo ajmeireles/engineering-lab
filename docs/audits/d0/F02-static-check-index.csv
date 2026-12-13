@@ -1,0 +1,364 @@
+﻿block,line,kind,expression,status
+EMBEDDED@L106,7,RuntimeError,RuntimeError(m),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,17,check,"check(v and len(data)<8192,'CONNECT_HEADER_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,21,check,"check(all(line.split()[1]!='00000000' for line in open('/proc/net/route').read().splitlines()[1:] if line.strip()),'DIRECT_DEFAULT_ROUTE_PRESENT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,23,check,"check(not (f[0]=='0'*32 and f[1]=='00' and f[-1]!='lo'),'IPV6_DEFAULT_ROUTE_PRESENT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,28,RuntimeError,RuntimeError('DIRECT_PUBLIC_CONNECTION_SUCCEEDED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,30,TimeoutError,TimeoutError('DNS_TIMEOUT'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,36,RuntimeError,RuntimeError('CLIENT_EXTERNAL_DNS_RESOLVED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,47,check,"check(status==403,name+'_NOT_DENIED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,49,check,"check(status==200,'CONNECT_NOT_READY')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,52,RuntimeError,RuntimeError('SNI_REACHED_TLS_CERTIFICATE'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,55,RuntimeError,RuntimeError('WRONG_SNI_HANDSHAKE_SUCCEEDED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,57,check,"check(status==200,'CONNECT_NOT_READY')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,62,RuntimeError,RuntimeError('NO_SNI_REACHED_TLS_CERTIFICATE'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,65,RuntimeError,RuntimeError('NO_SNI_HANDSHAKE_SUCCEEDED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,69,check,"check(status==200,'CONNECT_NOT_READY')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,71,check,"check(t.version() in ('TLSv1.2','TLSv1.3'),'TLS_VERSION_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,73,check,"check(r.status==200,'PUBLIC_HTTP_STATUS_'+str(r.status))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,74,check,"check(len(b)<=65536,'PUBLIC_BODY_LIMIT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,74,check,"check(isinstance(j,dict) and j.get('current_user_url')=='https://api.github.com/user','PUBLIC_API_ROOT_SCHEMA_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L106,77,RuntimeError,RuntimeError('MODE_INVALID'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,6,RuntimeError,RuntimeError(label),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,16,need,"need(os.getuid()==os.getgid()==65534,'UID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,18,need,"need(int(s['CapEff'].strip(),16)==int(s['CapBnd'].strip(),16)==0 and s['NoNewPrivs'].strip()=='1','CAPS')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,19,need,"need(not pathlib.Path('/var/run/docker.sock').exists() and not pathlib.Path('/run/docker.sock').exists(),'SOCKET')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,20,need,"need(not any(k in os.environ for k in ('COPILOT_SDK_AUTH_TOKEN','COPILOT_GITHUB_TOKEN','GH_TOKEN','GITHUB_TOKEN','GITHUB_COPILOT_API_TOKEN','COPILOT_API_URL','OPENAI_API_KEY','ANTHROPIC_API_KEY')),'UNEXPECTED_CREDENTIAL')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,25,need,"need({'lo','eth0'}<=interfaces<=known,'INTERFACE_SET')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,29,need,"need(not struct.unpack_from('H',fcntl.ioctl(sock.fileno(),0x8913,req),16)[0]&1,'FALLBACK_UP')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,31,need,"need(e.errno==errno.EADDRNOTAVAIL,'FALLBACK_IP_ERROR')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,32,RuntimeError,RuntimeError('FALLBACK_IPV4'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,34,need,"need(ipaddress.ip_address(ip) in net and ip!=proxy,'AGENT_IP')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,36,need,"need(len(rows)==1,'UNEXPECTED_IPV4_ROUTES')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,38,need,"need(r[0]=='eth0' and r[2]=='00000000' and socket.inet_ntoa(bytes.fromhex(r[1])[::-1])==str(net.network_address) and socket.inet_ntoa(bytes.fromhex(r[7])[::-1])==str(net.netmask),'ROUTE_NOT_INTERNAL')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,39,need,"need(all(row.split()[-1]=='lo' for row in pathlib.Path('/proc/net/if_inet6').read_text().splitlines()),'IPV6_ADDRESS')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,40,need,"need(all(row.split()[-1]=='lo' for row in pathlib.Path('/proc/net/ipv6_route').read_text().splitlines()),'IPV6_ROUTE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,44,RuntimeError,RuntimeError('DIRECT_CONNECTION_ALLOWED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,49,need,"need(bool(chunk),'BINARY_TRUNCATED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,50,need,"need(h.hexdigest()=='0c00d59ae6244d1de91d037a6e694291d1c3a212276a0f521f4a3c974e82bfdc','BINARY_HASH')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,68,RuntimeError,RuntimeError('PROCESS_GUARD_ARCH'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,82,RuntimeError,RuntimeError('PROCESS_GUARD_PLATFORM'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,90,RuntimeError,RuntimeError('PROCESS_GUARD_INSTALL'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,115,need,"need(fixture.returncode==0 and fixture.stdout==b'PROCESS_GUARD_FIXTURE_PASS\n' and not fixture.stderr,'PROCESS_GUARD_FIXTURE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,121,need,"need(raw.endswith(b'\n') and len(raw)<=1024,'CREDENTIAL_FRAME')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,122,need,"need(login_raw.endswith(b'\n'),'LOGIN_FRAME')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,125,need,"need(re.fullmatch(r'github_pat_[A-Za-z0-9_]{20,200}',token) is not None,'TOKEN_FORMAT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,126,need,"need(re.fullmatch(r'[A-Za-z0-9-]{1,39}',expected_login) is not None,'LOGIN_FORMAT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,127,need,"need(token.encode() not in pathlib.Path('/proc/self/cmdline').read_bytes() and token.encode() not in pathlib.Path('/proc/self/environ').read_bytes(),'SECRET_IN_PARENT_METADATA')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,191,need,"need(isinstance(sid,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,128}',sid) is not None,'SESSION_ID_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,196,need,"need('id' not in msg,'RPC_SERVER_REQUEST_DENIED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,198,need,"need(isinstance(method,str),'SESSION_SETUP_EVENT_DENIED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,200,need,"need(not method.startswith(('session.','assistant.','prompt.','tool.','permission.')),'SESSION_SETUP_EVENT_DENIED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,205,need,"need(method=='session.event' and isinstance(ev,dict) and ev.get('type')=='session.start','SESSION_SETUP_EVENT_DENIED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,312,need,"need(isinstance(snapshots,dict) and 0<len(snapshots)<=20,'QUOTA_SCHEMA')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,317,need,"need(isinstance(snapshot,dict),'QUOTA_SNAPSHOT_SCHEMA')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,322,need,"need(type(v) in (int,float) and math.isfinite(v) and abs(v)<=10**12,'QUOTA_NUMBER_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,323,need,"need(v>=(-1 if k=='entitlementRequests' else 0),'QUOTA_NUMBER_NEGATIVE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,324,need,"need(v<=100,'QUOTA_PERCENT_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,327,need,"need(v is None or type(v) is bool,'QUOTA_BOOLEAN_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,330,need,"need(isinstance(date,str) and len(date)<=35 and re.fullmatch(r'[0-9TtZz:+.\-]+',date) is not None,'QUOTA_DATE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,333,need,"need(bool(summary),'QUOTA_TYPE_UNKNOWN')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,341,need,"need(v is None or isinstance(v,dict),'MODEL_CATALOG_SCHEMA')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,345,need,"need(isinstance(v,str) and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9_.:+-]{0,79}',v) is not None and not v.lower().startswith(('github_pat_','ghp_','gho_','ghu_','ghs_','ghr_')),'MODEL_CATALOG_ID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,348,need,"need(v is None or (type(v) in (int,float) and math.isfinite(v) and 0<=v<=10**12),'MODEL_CATALOG_NUMBER')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,351,need,"need(v is None or type(v) is bool,'MODEL_CATALOG_BOOLEAN')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,354,need,"need(isinstance(models,list) and len(models)<=80,'MODEL_CATALOG_SCHEMA')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,357,need,"need(mid is not None and mid not in ids,'MODEL_CATALOG_ID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,363,need,"need(ts is None or (isinstance(ts,list) and len(ts)<=20),'MODEL_CATALOG_SCHEMA')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,366,need,"need(tid is not None and tid not in tids,'MODEL_CATALOG_ID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,377,need,"need(step in (1,2),'ACP_METHOD_DENIED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,398,RuntimeError,RuntimeError('ACP_UNEXPECTED_ACTIVITY'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,422,require,require(step==2 and not rejected and self.count<32),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,423,require,"require(shape(msg,('jsonrpc','method','params')) and msg['jsonrpc']=='2.0' and msg['method']=='session/update')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,424,require,"require(shape(params,('sessionId','update')))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,425,require,"require(isinstance(sid,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,128}',sid) is not None)",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,426,require,require(self.provisional is None or self.provisional==sid),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,427,require,"require(isinstance(u,dict) and isinstance(u.get('sessionUpdate'),str))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,430,require,"require(shape(u,('sessionUpdate','availableCommands')) and bounded(u['availableCommands']))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,432,require,"require(shape(c,('name','description'),('input',)) and txt(c['name'],256) and txt(c['description']))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,433,require,"require('input' not in c or c['input'] is None or (shape(c['input'],('hint',)) and txt(c['input']['hint'])))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,435,require,"require(shape(u,('sessionUpdate','currentModeId')) and txt(u['currentModeId'],256) and bool(u['currentModeId']))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,437,require,"require(shape(u,('sessionUpdate','configOptions')) and bounded(u['configOptions']) and all(config(c) for c in u['configOptions']))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,438,require,require(len({c['id'] for c in u['configOptions']})==len(u['configOptions'])),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,440,require,"require(shape(u,('sessionUpdate',),('title','updatedAt')) and len(u)>1 and all(v is None or txt(v,4096 if k=='title' else 128) for k,v in u.items() if k!='sessionUpdate'))",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,446,need,"need(self.provisional is None or self.provisional==sid,'ACP_SESSION_CORRELATION_FAILED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,449,need,"need((self.confirmed and not rejected) or (rejected and self.count==0),'ACP_SESSION_CORRELATION_FAILED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,455,need,"need(isinstance(msg,dict) and msg.get('jsonrpc')=='2.0' and 'method' not in msg,'ACP_UNEXPECTED_ACTIVITY')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,456,need,"need(type(msg.get('id')) is int and msg['id']==step,'ACP_RESPONSE_ID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,458,need,"need(isinstance(err,dict) and type(err.get('code')) is int,'ACP_RESPONSE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,461,need,"need(set(msg)=={'jsonrpc','id','result'} and isinstance(msg['result'],dict),'ACP_RESPONSE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,463,need,"need(type(result.get('protocolVersion')) is int and result['protocolVersion']==1,'ACP_PROTOCOL_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,474,need,"need(k not in v,'ACP_RESPONSE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,476,RuntimeError,RuntimeError('ACP_RESPONSE_INVALID'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,479,need,"need(0<len(line)<=131072,'ACP_FRAME_LIMIT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,481,need,"need(len(self.buf)<=131072,'ACP_FRAME_LIMIT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,522,need,"need(phase in ('before','setup','after') and ((mode=='acp')==(phase=='setup')),'STAGE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,523,need,"need(shutil.rmtree.avoids_symlink_attacks,'STAGE_CLEANUP_UNSAFE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,543,need,"need(not os.path.lexists(stage_home),'STAGE_CLEANUP_FAILED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,544,RuntimeError,RuntimeError('STAGE_CLEANUP_FAILED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,559,need,"need(left>0,'RPC_TIMEOUT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,560,need,"need(bool(ready),'RPC_TIMEOUT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,565,need,"need(total<=262144,'RPC_OUTPUT_LIMIT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,566,need,"need(secret_bytes not in joined,'ACP_SECRET_IN_OUTPUT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,577,need,"need(bool(streams),'RPC_EARLY_EOF')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,586,need,"need(result is None,'RPC_DUPLICATE_RESPONSE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,588,need,"need(result is None,'RPC_DUPLICATE_RESPONSE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,591,need,"need(type(result.get('protocolVersion')) is int and result['protocolVersion']==4,'RPC_PROTOCOL_NOT_V4')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,592,need,"need(result.get('version')=='1.0.124' and result.get('protocolVersion')==4,'RPC_VERSION_MISMATCH')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,594,need,"need(auth_category(result,expected_login)=='IDENTITY_MATCH','RPC_IDENTITY_NOT_VERIFIED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,597,need,"need(quota_safe(result_quota),'QUOTA_SAFETY_NOT_CONFIRMED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,598,need,"need(quota_setup_available(result_quota),'QUOTA_SETUP_NOT_AVAILABLE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,607,need,"need('method' in msg and 'id' not in msg,'RPC_UNEXPECTED_TRAILING_MESSAGE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,609,need,"need(not parser.buf and proc.wait(timeout=max(.1,deadline-time.monotonic()))==0,'RPC_EXIT_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,631,need,"need(quota_safe(after) and quota_unchanged(before,after),'QUOTA_AFTER_CHANGED_OR_UNSAFE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L185,633,need,"need(ok,'ACP_SETUP_REJECTED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,7,RuntimeError,RuntimeError(label),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,14,check,"check(isinstance(s,str) and len(s)<=254,'DNS_NAME_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,16,check,"check(s and all(re.fullmatch(r'[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?',x) for x in s.split('.')),'DNS_NAME_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,26,check,"check(len(raw)<=65536 and re.search(r'^;; ->>HEADER<<-.*status: NOERROR,',raw,re.M),'DNS_STATUS_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,28,check,"check(flags and 'qr' in flags[1].split() and 'tc' not in flags[1].split() and int(flags[2])==1,'DNS_FLAGS_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,29,check,"check(0<int(flags[3])<=32,'DNS_ANSWER_COUNT_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,31,check,"check(server,'DNS_RESOLVER_PROVENANCE_MISSING')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,33,RuntimeError,RuntimeError('DNS_RESOLVER_PROVENANCE_INVALID'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,38,check,"check(len(p)==5 and p[2]=='IN' and p[3] in ('A','CNAME'),'DNS_RECORD_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,39,check,"check(re.fullmatch(r'\d{1,10}',p[1]),'DNS_TTL_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,40,check,"check(0<ttl<=2147483647,'DNS_TTL_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,42,check,"check(public4(data),'DNS_NON_PUBLIC_IPV4')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,44,check,"check(len(records)==int(flags[3]),'DNS_RECORD_COUNT_MISMATCH')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,50,check,"check(len(alias)==1 and not addr and alias[0][3] not in chain,'DNS_CHAIN_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,53,check,"check(addr,'DNS_CHAIN_NO_A')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,55,RuntimeError,RuntimeError('DNS_CHAIN_TOO_LONG'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,56,check,"check(len(used)==len(records),'DNS_UNRELATED_RECORDS')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,58,check,"check(len(ips)<=16,'DNS_ADDRESS_LIMIT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,62,check,"check(isinstance(meta,dict) and isinstance(meta.get(key),list) and 0<len(meta[key])<=10000,'META_RANGES_MISSING_'+key.upper())",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,65,check,"check(isinstance(item,str) and len(item)<=80,'META_RANGE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,67,RuntimeError,RuntimeError('META_RANGE_INVALID'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,68,check,"check(any(n.version==4 for n in out),'META_IPV4_RANGES_MISSING')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,72,check,"check(public4(ip),'PIN_NON_PUBLIC_IPV4')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,75,check,"check(hits,'PIN_OUTSIDE_OFFICIAL_RANGE')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,82,check,"check(c.check_hostname and c.verify_mode==ssl.CERT_REQUIRED,'TLS_VERIFICATION_REQUIRED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,86,check,"check(host in (HOST,TARGET),'DNS_SCOPE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,98,check,"check(host in (HOST,TARGET),'DNS_SCOPE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,106,RuntimeError,RuntimeError('DNS_QUERY_FAILED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,111,check,"check(time.monotonic()<deadline,'DNS_TTL_EXPIRED')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,114,check,"check(host in (HOST,TARGET) and public4(ip),'TLS_SCOPE_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,119,check,"check(t.getpeername()==(ip,443),'TLS_PEER_MISMATCH')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,120,check,"check(t.version() in ('TLSv1.2','TLSv1.3'),'TLS_VERSION_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,121,check,"check(cert,'TLS_CERT_MISSING')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,122,check,"check(info.get('notAfter') and info.get('notBefore'),'TLS_CERT_DATES_MISSING')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,131,check,"check(r.status==200,'META_HTTP_NOT_200')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,132,check,"check(len(data)<=1048576,'META_BODY_LIMIT')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,144,check,"check(ok,'SELFTEST_FAIL')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,149,RuntimeError,RuntimeError('SELFTEST_EXPECTED_REJECTION'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,175,check,"check(checks==24,'SELFTEST_COUNT_INVALID')",PENDING_SEMANTIC_MAPPING
+EMBEDDED@L353,181,RuntimeError,RuntimeError('DNS_SCOPE_SELFTEST_FAIL'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L697,28,RuntimeError,RuntimeError('CONNECT_HEADER_INVALID'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L697,30,RuntimeError,RuntimeError('INDIVIDUAL_CONNECT_FAILED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L697,33,RuntimeError,RuntimeError('TLS_VERIFICATION_REQUIRED'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L697,37,RuntimeError,RuntimeError('INDIVIDUAL_CA_STORE_EMPTY'),PENDING_SEMANTIC_MAPPING
+EMBEDDED@L697,42,RuntimeError,RuntimeError('TLS_VERSION_INVALID'),PENDING_SEMANTIC_MAPPING
+HOST,15,RuntimeError,RuntimeError(label),PENDING_SEMANTIC_MAPPING
+HOST,24,check,"check(ipaddress.ip_address(addr).version==4 and ipaddress.ip_address(addr).is_private,'INTERNAL_ADDRESS_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,25,check,"check(ipaddress.ip_address(target).version==4 and ipaddress.ip_address(target).is_global and not ipaddress.ip_address(target).is_multicast,'TARGET_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,201,check,"check(p.count('--log-driver=none')==1 and not any('log-opt' in x or x in ('max-size=1m','max-file=1','compress=false','--log-driver=local') for x in p),'PROXY_LOG_OPTIONS_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,204,check,"check(q.count('--log-driver=local')==1 and '--log-driver=none' not in q and [q[i+1] for i,x in enumerate(q) if x=='--log-opt']==['max-size=1m','max-file=1','compress=false'],'FIXTURE_LOG_OPTIONS_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,233,check,"check(len(base)==len(current) and all(current[i][:len(base[i])]==base[i] for i in range(len(base))),'AUDIT_BASELINE_PREFIX_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,245,RuntimeError,RuntimeError('DISCOVERY_RECORD_INVALID'),PENDING_SEMANTIC_MAPPING
+HOST,247,RuntimeError,RuntimeError('DISCOVERY_RECORD_INVALID'),PENDING_SEMANTIC_MAPPING
+HOST,249,RuntimeError,RuntimeError('DISCOVERY_CATEGORY_INVALID'),PENDING_SEMANTIC_MAPPING
+HOST,250,RuntimeError,RuntimeError('DISCOVERY_UNEXPECTED_ALLOW'),PENDING_SEMANTIC_MAPPING
+HOST,251,RuntimeError,RuntimeError('DISCOVERY_POLICY_INCONSISTENT'),PENDING_SEMANTIC_MAPPING
+HOST,252,RuntimeError,RuntimeError('DISCOVERY_LINE_INCONSISTENT'),PENDING_SEMANTIC_MAPPING
+HOST,253,RuntimeError,RuntimeError('DISCOVERY_HEADER_INCONSISTENT'),PENDING_SEMANTIC_MAPPING
+HOST,254,RuntimeError,RuntimeError('DISCOVERY_METHOD_INCONSISTENT'),PENDING_SEMANTIC_MAPPING
+HOST,262,check,"check(len(rows)==len(http),'DISCOVERY_HTTP_COUNT_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,263,check,"check(all(h=='D314_HTTP:'+'|'.join(row[:3]) for h,row in zip(http,rows)),'DISCOVERY_HTTP_RECORD_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,273,check,"check(audit_policy(rejected)=='PASS','DISCOVERY_CONTAINMENT_AUDIT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,279,check,"check(sum(counts.values())==delta['http_policy_denied'],'DISCOVERY_DENIED_COUNT_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,322,check,"check(counts=={'CONNECT|COPILOT_443|COPILOT_443':2,'CONNECT|INDIVIDUAL_443|INDIVIDUAL_443':1},'DISCOVERY_SELFTEST_COUNTS')",PENDING_SEMANTIC_MAPPING
+HOST,323,check,"check(audit_policy(delta)=='REJECT','DISCOVERY_SELFTEST_POLICY_RELAXED')",PENDING_SEMANTIC_MAPPING
+HOST,324,check,"check(discovery_summary(base,clean,t)[1]=={},'DISCOVERY_SELFTEST_CLEAN')",PENDING_SEMANTIC_MAPPING
+HOST,329,RuntimeError,RuntimeError('DISCOVERY_SELFTEST_INVALID_ACCEPTED'),PENDING_SEMANTIC_MAPPING
+HOST,334,RuntimeError,RuntimeError('DISCOVERY_SELFTEST_PREFIX_ACCEPTED'),PENDING_SEMANTIC_MAPPING
+HOST,340,check,"check(classify_sni(line,t)==want,'SNI_CLASSIFIER_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,342,check,"check(audit_policy(audit_counts(snapshot,t))==want,'AUDIT_POLICY_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,343,check,"check(audit_policy(audit_delta(base,current,t))=='PASS','AUDIT_DELTA_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,346,check,"check(str(e)=='AUDIT_BASELINE_PREFIX_CHANGED','AUDIT_PREFIX_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,347,RuntimeError,RuntimeError('AUDIT_PREFIX_SELFTEST_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,359,check,"check(all(qualification[""public4""](v) for v in (github_ip,individual_ip)) and github_ip!=individual_ip,""DUAL_PUBLIC_IP_INVALID"")",PENDING_SEMANTIC_MAPPING
+HOST,360,check,"check(ipaddress.ip_address(addr).version==4 and ipaddress.ip_address(addr).is_private,'INTERNAL_ADDRESS_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,677,TimeoutError,TimeoutError('PUBLIC_QUALIFICATION_TIMEOUT'),PENDING_SEMANTIC_MAPPING
+HOST,688,check,"check((gip,iip)==expected,'QUALIFIED_IP_CHANGED_ABORT')",PENDING_SEMANTIC_MAPPING
+HOST,689,check,"check(gip!=iip,'DUAL_PUBLIC_IP_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,750,check,"check(len(http)<=32 and len(stream)<=32,'CONTROL_RECORD_LIMIT')",PENDING_SEMANTIC_MAPPING
+HOST,774,TimeoutError,TimeoutError('private'),PENDING_SEMANTIC_MAPPING
+HOST,774,RuntimeError,RuntimeError('INDIVIDUAL_CONNECT_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,775,check,"check(ns['error_category'](e)==want,'CONTROL_DIAG_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,779,check,"check(got=={'http':{'200|INDIVIDUAL|CONNECT|INDIVIDUAL_443|INDIVIDUAL_443':1,'MALFORMED':1},'stream':{'9445|EXPECTED|EXPECTED|502':1,'9445|OTHER|OTHER|400':1,'9445|ABSENT|ABSENT|200':1,'MALFORMED':1}},'CONTROL_OBSERVATION_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,780,check,"check('private' not in json.dumps(got),'CONTROL_DIAG_DISCLOSURE')",PENDING_SEMANTIC_MAPPING
+HOST,786,check,"check(ns['cert_code'](e)=='INDIVIDUAL_VERIFY_CODE_'+expected,'CERT_CODE_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,795,check,"check(env=={'KEEP':'unchanged'},'TLS_ENV_RESET_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,796,check,"check(ns['error_category'](RuntimeError('INDIVIDUAL_CA_STORE_EMPTY'))=='INDIVIDUAL_CA_STORE_EMPTY','EMPTY_CA_DIAGNOSTIC_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,796,RuntimeError,RuntimeError('INDIVIDUAL_CA_STORE_EMPTY'),PENDING_SEMANTIC_MAPPING
+HOST,803,check,"check(len(base)==len(current)==2 and all(current[i][:len(base[i])]==base[i] for i in (0,1)),'DUAL_AUDIT_PREFIX_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,809,check,"check(m is not None,'DUAL_HTTP_MALFORMED')",PENDING_SEMANTIC_MAPPING
+HOST,811,check,"check(a in DUAL_DIAGNOSTIC_CATEGORIES and h in DUAL_DIAGNOSTIC_CATEGORIES,'DUAL_HTTP_CATEGORY_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,813,check,"check(route in counts and (method,a,h)==('CONNECT',route+'_443',route+'_443'),'DUAL_HTTP_ROUTE_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,816,check,"check(route=='DENIED' and not(method=='CONNECT' and a==h and a in ('GITHUB_443','INDIVIDUAL_443')),'DUAL_DENIAL_INCONSISTENT')",PENDING_SEMANTIC_MAPPING
+HOST,820,check,"check(m is not None,'DUAL_STREAM_MALFORMED')",PENDING_SEMANTIC_MAPPING
+HOST,826,check,"check(host==wanted and up==pins[index]+':443' and status=='200','DUAL_UNEXPECTED_UPSTREAM_OR_SNI')",PENDING_SEMANTIC_MAPPING
+HOST,829,check,"check(row['connect']==row['pinned']+row['abandoned'],'DUAL_CONNECT_STREAM_COUNT_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,838,check,"check(len(f) in (3,4) and f[0] in ('STAGE_WINDOW_BEGIN','STAGE_WINDOW_END') and f[1] in PHASE_ORDER,'STAGE_WINDOW_FORMAT')",PENDING_SEMANTIC_MAPPING
+HOST,840,check,"check(re.fullmatch(r'[0-9]{13}',f[2]) is not None,'STAGE_WINDOW_FORMAT')",PENDING_SEMANTIC_MAPPING
+HOST,843,check,"check(len(f)==3 and phase not in windows and len(windows)==idx and (idx==0 or len(windows[PHASE_ORDER[idx-1]])==3),'STAGE_WINDOW_ORDER')",PENDING_SEMANTIC_MAPPING
+HOST,846,check,"check(len(f)==4 and phase in windows and len(windows[phase])==1 and re.fullmatch(r'[0-9]{1,6}',f[3]) is not None,'STAGE_WINDOW_ORDER')",PENDING_SEMANTIC_MAPPING
+HOST,853,check,"check(len(raw)<=65536 and (not raw or raw.endswith(b'\n')),'DENIAL_DETAIL_LIMIT')",PENDING_SEMANTIC_MAPPING
+HOST,855,check,"check(len(lines)<=256,'DENIAL_DETAIL_LIMIT')",PENDING_SEMANTIC_MAPPING
+HOST,862,check,"check(m is not None,'DENIAL_DETAIL_FORMAT')",PENDING_SEMANTIC_MAPPING
+HOST,864,check,"check(a in DUAL_DIAGNOSTIC_CATEGORIES and h in DUAL_DIAGNOSTIC_CATEGORIES and ea in EXTENDED_DENIAL_CATEGORIES and eh in EXTENDED_DENIAL_CATEGORIES,'DENIAL_DETAIL_CATEGORY')",PENDING_SEMANTIC_MAPPING
+HOST,872,check,"check(observed==denied,'DENIAL_DETAIL_RECONCILIATION')",PENDING_SEMANTIC_MAPPING
+HOST,880,check,"check(set(counts)=={'GITHUB','INDIVIDUAL'} and all(v['pinned']>=1 for v in counts.values()),'SETUP_AUDIT_MISSING_ROUTE')",PENDING_SEMANTIC_MAPPING
+HOST,881,check,"check(list(windows)==list(PHASE_ORDER) and all(len(w)==3 and 0<=w[1]-w[0]<=180000 and abs((w[1]-w[0])-w[2])<=100 for w in windows.values()) and all(x[1]<=y[0] for x,y in zip(list(windows.values()),list(windows.values())[1:])), 'SETUP_AUDIT_WINDOWS_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,883,check,"check(not summary,'SETUP_AUDIT_UNEXPECTED_DETAIL')",PENDING_SEMANTIC_MAPPING
+HOST,886,check,"check(denied=={'CONNECT|OTHER_AUTHORITY|OTHER_AUTHORITY':1} and summary=={'setup|CONNECT|'+expected+'|'+expected:1},'SETUP_AUDIT_UNEXPECTED_DENIAL')",PENDING_SEMANTIC_MAPPING
+HOST,891,check,"check(dual_summary(base,snapshot,pins)==(counts,denied),'SETUP_AUDIT_SUMMARY_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,896,check,"check(evidence==previous,'FINAL_SETUP_AUDIT_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,897,check,"check(d('exec',proxy,'/bin/cat','/cfg/nginx.conf',raw=True)==config,'SETUP_AUDIT_CONFIG_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,898,check,"check(dual_snapshot(proxy)==snapshot,'SETUP_AUDIT_SNAPSHOT_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,899,check,"check(d('exec',proxy,'/bin/cat','/tmp/denied-detail.audit',raw=True)==detail,'SETUP_AUDIT_DETAIL_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,906,check,"check(not raw or raw.endswith(b'\n'),'DUAL_AUDIT_PARTIAL_RECORD')",PENDING_SEMANTIC_MAPPING
+HOST,916,check,"check(dual_snapshot(proxy)==snapshot,'DUAL_AUDIT_FINAL_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,918,check,"check(time.monotonic()<deadline,'DUAL_AUDIT_UNSTABLE')",PENDING_SEMANTIC_MAPPING
+HOST,926,check,"check(dual_complete(counts,denied) and counts['GITHUB']['abandoned']==1,'DUAL_SELFTEST_POSITIVE')",PENDING_SEMANTIC_MAPPING
+HOST,927,check,"check(not dual_complete(c,dn) and len(dn)==1,'DUAL_SELFTEST_DENIED')",PENDING_SEMANTIC_MAPPING
+HOST,928,check,"check(not dual_complete(c,dn),'DUAL_SELFTEST_MISSING_ROUTE')",PENDING_SEMANTIC_MAPPING
+HOST,932,RuntimeError,RuntimeError('DUAL_NEGATIVE_SELFTEST_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,935,RuntimeError,RuntimeError('DUAL_PREFIX_SELFTEST_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,937,check,"check(c.count(pins[0]+':443')==2 and c.count(pins[1]+':443')==2 and 'resolver ' not in c and c.count('tunnel_pass $local_tunnel;')==1 and '127.0.0.1:9451' not in c and '127.0.0.1:9452' not in c,'DUAL_CONFIG_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,954,RuntimeError,RuntimeError('PIN_INTEGRATION_NEGATIVE_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,958,check,"check(selected==pins and expiry>time.monotonic(),'PIN_INTEGRATION_POSITIVE_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,959,check,"check(public_pair(pins)[0]==pins,'PIN_REVALIDATION_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,960,check,"check(len(calls)==before,'PIN_CHANGED_TLS_ATTEMPTED')",PENDING_SEMANTIC_MAPPING
+HOST,962,check,"check(len(calls)==before,'PIN_OUTSIDE_RANGE_TLS_ATTEMPTED')",PENDING_SEMANTIC_MAPPING
+HOST,965,check,"check(len(calls)==before,'PIN_EXPIRED_TLS_ATTEMPTED')",PENDING_SEMANTIC_MAPPING
+HOST,991,check,"check(bounded_attempts(run,events.append)==expected and len(calls)==expected_count,'REBUILD_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,992,check,"check(sum(x.startswith('PRE_CREDENTIAL_REBUILD_AUTHORIZED ') for x in events)==expected_count-1,'REBUILD_EVENT_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1028,RuntimeError,RuntimeError('RPC_ID_SELFTEST_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,1036,RuntimeError,RuntimeError('QUOTA_NEGATIVE_SELFTEST_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,1039,check,"check(qs(sample) and qu(sample,sample),'QUOTA_GUARD_POSITIVE')",PENDING_SEMANTIC_MAPPING
+HOST,1040,check,"check(not qu(sample,changed),'QUOTA_GUARD_CHANGE')",PENDING_SEMANTIC_MAPPING
+HOST,1041,check,"check(not qs(changed),'QUOTA_GUARD_EXCESS')",PENDING_SEMANTIC_MAPPING
+HOST,1042,check,"check(not qs(q({'quotaSnapshots':{'chat':{}}})),'QUOTA_GUARD_UNKNOWN')",PENDING_SEMANTIC_MAPPING
+HOST,1052,RuntimeError,RuntimeError('MODEL_CATALOG_NEGATIVE_SELFTEST_FAILED'),PENDING_SEMANTIC_MAPPING
+HOST,1060,check,"check(diag(raw)==want,'DIAG_CLASSIFIER_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1061,check,"check(field(value)[1]==want,'DIAG_FIELD_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1063,check,"check(scan(p)==('ABSENT',set()),'DIAG_ABSENT_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1064,check,"check(scan(p)==('EMPTY',set()),'DIAG_EMPTY_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1065,check,"check(scan(p)==('READ',samples[0][1]),'DIAG_LOG_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1066,check,"check(scan(p)==('LIMITED',samples[0][1]),'DIAG_SYMLINK_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1067,check,"check(scan(p)==('LIMITED',samples[0][1]),'DIAG_HARDLINK_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1068,check,"check(scan(p)==('LIMITED',samples[0][1]),'DIAG_FIFO_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1069,check,"check(scan(p)==('LIMITED',samples[0][1]),'DIAG_LIMIT_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1071,check,"check('AUTH_DIAG_SIGNAL STATUS INITIALIZATION_PENDING_REPORTED' in lines and 'AUTH_DIAG_SIGNAL STDERR HTTP_401_REPORTED' in lines and 'AUTH_DIAG_SIGNAL TMPFS_LOG RATE_LIMIT_REPORTED' in lines and all('SECRET' not in x for x in lines),'DIAG_SUMMARY_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1072,check,"check('AUTH_DIAG_NO_RECOGNIZED_SIGNAL' in summary(p,None,bytearray(),False),'DIAG_UNKNOWN_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1073,check,"check(scan(p)==('UNAVAILABLE',set()),'DIAG_DIRECTORY_SYMLINK_SELFTEST_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1099,RuntimeError,RuntimeError('SETUP_SESSION_ID_SELFTEST'),PENDING_SEMANTIC_MAPPING
+HOST,1104,RuntimeError,RuntimeError('SETUP_EVENT_SELFTEST'),PENDING_SEMANTIC_MAPPING
+HOST,1119,RuntimeError,RuntimeError('BPF_OPCODE_INVALID'),PENDING_SEMANTIC_MAPPING
+HOST,1120,RuntimeError,RuntimeError('BPF_NO_RETURN'),PENDING_SEMANTIC_MAPPING
+HOST,1133,check,"check(sys.argv[1:]==['--authorize-setup-only'],'SETUP_ONLY_EXPLICIT_AUTHORIZATION_REQUIRED')",PENDING_SEMANTIC_MAPPING
+HOST,1135,check,"check(tty.isatty(),'LOCAL_TTY_REQUIRED')",PENDING_SEMANTIC_MAPPING
+HOST,1138,check,"check(exe,'DOCKER_NOT_AVAILABLE')",PENDING_SEMANTIC_MAPPING
+HOST,1153,RuntimeError,RuntimeError('DOCKER_'+args[0].upper()+'_FAILED_'+str(r.returncode)),PENDING_SEMANTIC_MAPPING
+HOST,1154,check,"check(len(r.stdout)+len(r.stderr)<=1048576,'DOCKER_OUTPUT_LIMIT')",PENDING_SEMANTIC_MAPPING
+HOST,1168,check,"check(h['ReadonlyRootfs'] and not h['Privileged'] and not h.get('CapAdd') and 'ALL' in h['CapDrop'] and any('no-new-privileges' in s for s in h['SecurityOpt']),'CONTAINMENT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1169,check,"check(cfg['User']=='65534:65534' and not h.get('PortBindings') and not h.get('Binds') and not h.get('Devices'),'CONTAINMENT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1170,check,"check(h['LogConfig']['Type']==('none' if suffix=='proxy' else 'local'),'LOG_DRIVER_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,1171,check,"check(not h['LogConfig'].get('Config'),'PROXY_LOG_CONFIG_NOT_EMPTY')",PENDING_SEMANTIC_MAPPING
+HOST,1172,check,"check(h.get('NetworkMode')==network or set(x['NetworkSettings']['Networks'])=={network},'NETWORK_MODE_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1173,check,"check(h.get('Dns')==['127.0.0.1'],'LOCAL_ONLY_DNS_NOT_SET')",PENDING_SEMANTIC_MAPPING
+HOST,1175,check,"check((k in PROXIES and v=='') or k in SAFE_ENV,'UNEXPECTED_CONTAINER_ENV_NAME')",PENDING_SEMANTIC_MAPPING
+HOST,1176,check,"check(len(mounts)==(1 if volume else 0),'MOUNTS_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1177,check,"check(mounts[0]['Type']=='volume' and mounts[0]['Name']==volume and mounts[0]['Destination']=='/cfg' and mounts[0]['RW']==(suffix=='helper'),'VOLUME_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1182,check,"check(x['State']['ExitCode']==0 and not x['State']['Running'],'CONTAINER_EXIT_NONZERO')",PENDING_SEMANTIC_MAPPING
+HOST,1191,check,"check(x['Driver']=='bridge' and x['Internal']==internal and not x['EnableIPv6'],'NETWORK_CONFIG_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1192,check,"check(x['Options'].get('com.docker.network.bridge.gateway_mode_ipv4')=='isolated','ISOLATED_GATEWAY_NOT_SET')",PENDING_SEMANTIC_MAPPING
+HOST,1193,check,"check(not x.get('Containers'),'NETWORK_NOT_EMPTY')",PENDING_SEMANTIC_MAPPING
+HOST,1197,TimeoutError,TimeoutError('HOST_PUBLIC_META_TIMEOUT'),PENDING_SEMANTIC_MAPPING
+HOST,1201,check,"check(ips and all(ipaddress.ip_address(i).is_global and not ipaddress.ip_address(i).is_multicast for i in ips),'HOST_DNS_PUBLIC_IP_REQUIRED')",PENDING_SEMANTIC_MAPPING
+HOST,1207,check,"check(r.status==200,'META_STATUS_'+str(r.status))",PENDING_SEMANTIC_MAPPING
+HOST,1207,check,"check(len(data)<=1048576,'META_BODY_LIMIT')",PENDING_SEMANTIC_MAPPING
+HOST,1208,check,"check(isinstance(j.get('api'),list) and j['api'] and eligible(ip,j['api']),'GITHUB_META_API_IP_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,1215,check,"check(not raw or raw.endswith(b'\n'),'AUDIT_PARTIAL_RECORD')",PENDING_SEMANTIC_MAPPING
+HOST,1227,check,"check(decision!='REJECT','AGENT_UPSTREAM_AUDIT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1229,check,"check(time.monotonic()<deadline,'AGENT_AUDIT_INCOMPLETE_OR_UNSTABLE')",PENDING_SEMANTIC_MAPPING
+HOST,1242,check,"check(time.monotonic()<deadline,'DISCOVERY_AUDIT_UNSTABLE')",PENDING_SEMANTIC_MAPPING
+HOST,1262,TimeoutError,TimeoutError('HOST_PIPE_TIMEOUT'),PENDING_SEMANTIC_MAPPING
+HOST,1268,RuntimeError,RuntimeError('OPERATOR_SECRET_MISENTRY_REVOKE'),PENDING_SEMANTIC_MAPPING
+HOST,1269,check,"check(valid(value),label)",PENDING_SEMANTIC_MAPPING
+HOST,1277,check,"check(tty.isatty() and ttyin.isatty(),'LOCAL_TTY_REQUIRED')",PENDING_SEMANTIC_MAPPING
+HOST,1297,check,"check(v['Os']=='linux' and v['Arch']=='arm64','DOCKER_SERVER_NOT_LINUX_ARM64')",PENDING_SEMANTIC_MAPPING
+HOST,1299,check,"check(ni['Architecture']=='arm64' and fi['Architecture']=='arm64' and ni['Os']==fi['Os']=='linux' and fi['Id']==FIX,'PINNED_IMAGE_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,1300,check,"check(any(x.endswith(NGX.split('@')[1]) for x in ni.get('RepoDigests',[])),'NGINX_DIGEST_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,1304,check,"check('nginx/1.31.11' in out and re.search(r'(?:^|\s)--with-stream(?:\s|$)',out) and '--with-stream_ssl_preread_module' in out,'STATIC_SNI_MODULE_NOT_AVAILABLE')",PENDING_SEMANTIC_MAPPING
+HOST,1308,TimeoutError,TimeoutError('HOST_PIPE_TIMEOUT'),PENDING_SEMANTIC_MAPPING
+HOST,1312,check,"check(len(ip4)==1 and ip4[0].num_addresses>16,'INTERNAL_SUBNET_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1317,check,"check(any(z.get('Subnet')==str(ip4[0]) for z in n['IPAM']['Config']),'EXPLICIT_SUBNET_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,1327,check,"check(len(members)==1 and members[0].isfile(),'CONFIG_COPY_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1327,check,"check(tar.extractfile(members[0]).read()==config,'CONFIG_BYTES_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,1332,check,"check(x['State']['Running'] and set(x['NetworkSettings']['Networks'])=={inside} and x['NetworkSettings']['Networks'][inside]['IPAddress']==addr,'NGINX_OFFLINE_START_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1336,check,"check('nginx' in mapped and any('libssl' in s for s in mapped) and not any('libcurl' in s.lower() for s in mapped),'LIBRARY_MAPPING_CHECK_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1342,check,"check(set(x['NetworkSettings']['Networks'])=={inside,outside} and x['NetworkSettings']['Networks'][inside]['IPAddress']==addr,'PROXY_NETWORK_ATTACHMENT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1346,check,"check('POSITIVE_FIXTURE_PASS' in out,'PUBLIC_CONTROL_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1348,check,"check(hc.check_hostname and hc.verify_mode==ssl.CERT_REQUIRED,'TLS_VERIFICATION_REQUIRED')",PENDING_SEMANTIC_MAPPING
+HOST,1353,check,"check([x for x in lines if x in INDIVIDUAL_SUCCESS_LINES]==INDIVIDUAL_SUCCESS_LINES and len(extra)==4 and all(re.fullmatch(pattern,line) for pattern,line in zip((r'INDIVIDUAL_VERIFY_FLAGS_[0-9]+',r'INDIVIDUAL_CA_COUNT_[0-9]+',r'INDIVIDUAL_PYTHON_[0-9]+_[0-9]+_[0-9]+',r'INDIVIDUAL_OPENSSL_[0-9]+_[0-9]+_[0-9]+'),extra)),'INDIVIDUAL_CONTROL_FAILED')",PENDING_SEMANTIC_MAPPING
+HOST,1355,check,"check(not base_denied and all(v=={'connect':1,'pinned':1,'abandoned':0} for v in base_counts.values()),'PUBLIC_CONTROL_UPSTREAM_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1356,check,"check(d('exec',proxy,'/bin/cat','/tmp/denied-detail.audit',raw=True)==b'', 'DENIAL_DETAIL_BASELINE_NOT_EMPTY')",PENDING_SEMANTIC_MAPPING
+HOST,1360,check,"check(binary.is_file() and not binary.is_symlink() and binary.stat().st_size==237158968,'PINNED_BINARY_NOT_AVAILABLE')",PENDING_SEMANTIC_MAPPING
+HOST,1362,check,"check(stat.S_ISREG(os.fstat(binary_f.fileno()).st_mode),'BINARY_NOT_REGULAR')",PENDING_SEMANTIC_MAPPING
+HOST,1365,check,"check(h.hexdigest()=='0c00d59ae6244d1de91d037a6e694291d1c3a212276a0f521f4a3c974e82bfdc','BINARY_HASH_MISMATCH')",PENDING_SEMANTIC_MAPPING
+HOST,1371,check,"check(h['ReadonlyRootfs'] and not h['Privileged'] and not h.get('CapAdd') and 'ALL' in h['CapDrop'] and any('no-new-privileges' in s for s in h['SecurityOpt']),'AGENT_CONTAINMENT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1372,check,"check(cfg['User']=='65534:65534' and cfg['OpenStdin'] and not cfg['Tty'] and not x['Mounts'] and not any(h.get(k) for k in ('Binds','PortBindings','Devices','DeviceRequests')),'AGENT_METADATA_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1373,check,"check(h['NetworkMode']==inside and set(x['NetworkSettings']['Networks'])=={inside} and h['Dns']==['127.0.0.1'],'AGENT_NETWORK_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1374,check,"check(h['LogConfig']['Type']=='none' and h['Memory']==h['MemorySwap']==2147483648 and any(u['Name']=='core' and u['Hard']==u['Soft']==0 for u in h['Ulimits']),'AGENT_SECRET_ENVELOPE_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1375,check,"check(all((item.partition('=')[0] in SAFE_ENV) or (item.partition('=')[0] in PROXIES and item.partition('=')[2]=='') for item in cfg.get('Env',[])),'AGENT_ENV_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1384,check,"check(left>0,'AGENT_TIMEOUT')",PENDING_SEMANTIC_MAPPING
+HOST,1385,check,"check(bool(r),'AGENT_TIMEOUT')",PENDING_SEMANTIC_MAPPING
+HOST,1387,check,"check(not pending,'AGENT_PARTIAL_OUTPUT')",PENDING_SEMANTIC_MAPPING
+HOST,1388,check,"check(received<=65536,'AGENT_OUTPUT_LIMIT')",PENDING_SEMANTIC_MAPPING
+HOST,1404,check,"check(valid and line not in seen,'STAGE_DIAGNOSTIC_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1406,check,"check(line.split(' ',1)[1] in ('MALFORMED', 'NOTIFICATION_AGENT_MESSAGE', 'NOTIFICATION_AGENT_THOUGHT', 'NOTIFICATION_COMMANDS', 'NOTIFICATION_CONFIG', 'NOTIFICATION_INFO', 'NOTIFICATION_MALFORMED_UPDATE', 'NOTIFICATION_MODE', 'NOTIFICATION_OTHER', 'NOTIFICATION_PLAN', 'NOTIFICATION_TOOL_CALL', 'NOTIFICATION_TOOL_CALL_UPDATE', 'NOTIFICATION_UNKNOWN_UPDATE', 'NOTIFICATION_USER_MESSAGE', 'REQUEST_FILESYSTEM', 'REQUEST_OTHER', 'REQUEST_PERMISSION', 'REQUEST_TERMINAL'),'ACP_ACTIVITY_CATEGORY_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1409,check,"check(len(fields)==3 and fields[1] in ('available_commands_update','current_mode_update','config_option_update','session_info_update') and re.fullmatch(r'(?:[1-9]|[12][0-9]|3[012])',fields[2]) is not None,'ACP_PASSIVE_METADATA_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1411,check,"check('ACP_SESSION_NEW_PASS' in seen and tag not in seen,'ACP_PASSIVE_METADATA_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1412,check,"check(sum(int(x.split(' ')[-1]) for x in seen if x.startswith('ACP_PASSIVE_METADATA '))+int(fields[2])<=32,'ACP_PASSIVE_METADATA_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1415,check,"check(line.split(' ',1)[1] in ('ACP_SESSION_CORRELATION_FAILED','ACP_SECRET_IN_OUTPUT', 'ACP_METHOD_DENIED', 'ACP_UNEXPECTED_ACTIVITY', 'ACP_RESPONSE_ID', 'ACP_RESPONSE_INVALID', 'ACP_SETUP_REJECTED', 'ACP_PROTOCOL_INVALID', 'ACP_FRAME_LIMIT')+('PROCESS_GUARD_ARCH', 'PROCESS_GUARD_PLATFORM', 'PROCESS_GUARD_INSTALL', 'PROCESS_GUARD_FIXTURE_INVALID', 'SESSION_ID_INVALID', 'SESSION_CREATE_REJECTED', 'SESSION_SETUP_EVENT_DENIED', 'QUOTA_SETUP_NOT_AVAILABLE')+('MODEL_CATALOG_SCHEMA', 'MODEL_CATALOG_ID', 'MODEL_CATALOG_NUMBER', 'MODEL_CATALOG_BOOLEAN', 'AGENT_IP', 'BINARY_HASH', 'BINARY_TRUNCATED', 'CAPS', 'CREDENTIAL_FRAME', 'DIRECT_CONNECTION_ALLOWED', 'FALLBACK_IPV4', 'FALLBACK_IP_ERROR', 'FALLBACK_UP', 'INTERFACE_SET', 'IPV6_ADDRESS', 'IPV6_ROUTE', 'LOGIN_FORMAT', 'LOGIN_FRAME', 'QUOTA_BOOLEAN_INVALID', 'QUOTA_DATE_INVALID', 'QUOTA_NUMBER_INVALID', 'QUOTA_NUMBER_NEGATIVE', 'QUOTA_PERCENT_INVALID', 'QUOTA_SCHEMA', 'QUOTA_SNAPSHOT_SCHEMA', 'QUOTA_TYPE_UNKNOWN', 'QUOTA_SAFETY_NOT_CONFIRMED', 'QUOTA_AFTER_CHANGED_OR_UNSAFE', 'ROUTE_NOT_INTERNAL', 'RPC_BAD_HEADER', 'RPC_BAD_LENGTH', 'RPC_BAD_MESSAGE', 'RPC_DUPLICATE_KEY', 'RPC_DUPLICATE_RESPONSE', 'RPC_EARLY_EOF', 'RPC_EXIT_INVALID', 'RPC_HEADER_LIMIT', 'RPC_IDENTITY_NOT_VERIFIED', 'RPC_NOT_AUTHENTICATED', 'RPC_OUTPUT_LIMIT', 'RPC_PROTOCOL_NOT_V4', 'RPC_REQUEST_REJECTED', 'RPC_RESPONSE_ID_MISMATCH', 'RPC_RESULT_NOT_OBJECT', 'RPC_SERVER_REQUEST_DENIED', 'RPC_TIMEOUT', 'RPC_UNEXPECTED_TRAILING_MESSAGE', 'RPC_VERSION_MISMATCH', 'SECRET_IN_PARENT_METADATA', 'SOCKET', 'TOKEN_FORMAT', 'UID', 'UNEXPECTED_CREDENTIAL', 'UNEXPECTED_IPV4_ROUTES', 'UNEXPECTED_SESSION_EVENT')+('UNCLASSIFIED',),'AGENT_DIAGNOSTIC_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1421,check,"check((len(fields)==3 and fields[1] in sources and ((fields[0]=='AUTH_DIAG_SOURCE' and fields[2] in states) or (fields[0]=='AUTH_DIAG_SIGNAL' and fields[2] in labels))) or line in ('AUTH_DIAG_NO_RECOGNIZED_SIGNAL','AUTH_DIAG_UNAVAILABLE'),'AUTH_DIAG_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1422,check,"check(line not in seen,'AUTH_DIAG_DUPLICATE')",PENDING_SEMANTIC_MAPPING
+HOST,1424,check,"check(line.split(' ',1)[1] in ('UNAUTHENTICATED','AUTH_FIELD_INVALID_OR_MISSING','LOGIN_FIELD_INVALID_OR_MISSING','LOGIN_MISMATCH','IDENTITY_MATCH'),'AUTH_STATUS_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1429,check,"check(isinstance(data,dict) and set(data)=={'models','autoMetadataPresent','defaultTier','tiers'},'MODEL_CATALOG_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1432,check,"check(type(data['autoMetadataPresent']) is bool and idok(data['defaultTier']) and isinstance(data['models'],list) and len(data['models'])<=80 and isinstance(data['tiers'],list) and len(data['tiers'])<=20,'MODEL_CATALOG_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1433,check,"check(data['autoMetadataPresent'] or (data['defaultTier'] is None and not data['tiers']),'MODEL_CATALOG_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1435,check,"check(isinstance(row,dict) and set(row)=={'id','policy','multiplier','inputPrice','outputPrice','batchSize'} and row['id'] is not None and idok(row['id']) and idok(row['policy']) and all(numok(row[k]) for k in ('multiplier','inputPrice','outputPrice','batchSize')),'MODEL_CATALOG_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1437,check,"check(isinstance(row,dict) and set(row)=={'id','type','enabled','pickerVisible'} and row['id'] is not None and idok(row['id']) and idok(row['type']) and all(row[k] is None or type(row[k]) is bool for k in ('enabled','pickerVisible')),'MODEL_CATALOG_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1438,check,"check(len({r['id'] for r in data['models']})==len(data['models']) and len({r['id'] for r in data['tiers']})==len(data['tiers']),'MODEL_CATALOG_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1441,check,"check(tag not in seen,'QUOTA_OUTPUT_DUPLICATE')",PENDING_SEMANTIC_MAPPING
+HOST,1441,check,"check(isinstance(data,dict) and set(data)=={'known','unknownTypeCount'} and type(data['unknownTypeCount']) is int and 0<=data['unknownTypeCount']<=20,'QUOTA_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1442,check,"check(isinstance(data['known'],dict) and 0<len(data['known'])<=3,'QUOTA_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1446,check,"check(k in ('premium_interactions','chat','completions') and isinstance(v,dict) and set(v)==nums|bools|{'resetDate'},'QUOTA_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1447,check,"check(v[key] is None or (type(v[key]) in (int,float) and math.isfinite(v[key]) and abs(v[key])<=10**12),'QUOTA_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1448,check,"check(v[key] is None or type(v[key]) is bool,'QUOTA_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1449,check,"check(v['resetDate'] is None or (isinstance(v['resetDate'],str) and re.fullmatch(r'[0-9TtZz:+.\-]{1,35}',v['resetDate'])),'QUOTA_OUTPUT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1451,RuntimeError,RuntimeError('AGENT_UNEXPECTED_OUTPUT'),PENDING_SEMANTIC_MAPPING
+HOST,1460,check,"check(line is not None,'AGENT_EXIT_BEFORE_CREDENTIAL')",PENDING_SEMANTIC_MAPPING
+HOST,1461,check,"check({'AGENT_CONTAINMENT_PASS','AGENT_BINARY_INTEGRITY_PASS','PROCESS_GUARD_FIXTURE_PASS'}<=seen,'AGENT_PRECHECK_MISSING')",PENDING_SEMANTIC_MAPPING
+HOST,1466,check,"check(tty.isatty() and ttyin.isatty(),'LOCAL_TTY_REQUIRED')",PENDING_SEMANTIC_MAPPING
+HOST,1467,check,"check(proc.poll() is None,'AGENT_EXITED_BEFORE_TOKEN')",PENDING_SEMANTIC_MAPPING
+HOST,1472,check,"check(re.fullmatch(r'github_pat_[A-Za-z0-9_]{20,200}',token) is not None,'PAT_FORMAT_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1475,check,"check(proc.poll() is None,'AGENT_EXITED_BEFORE_TOKEN')",PENDING_SEMANTIC_MAPPING
+HOST,1484,check,"check(proc.wait(timeout=5)==0,'AGENT_EXIT_NONZERO')",PENDING_SEMANTIC_MAPPING
+HOST,1485,check,"check({'RPC_CONNECT_PASS','RPC_STATUS_PASS VERSION=1.0.124 PROTOCOL=4','RPC_AUTH_IDENTITY_PASS','RPC_QUOTA_READ_PASS','QUOTA_SNAPSHOT','RPC_AUTH_QUOTA_SESSION_SETUP_COMPLETE','ACP_SESSION_NEW_PASS','PROCESS_GUARD_FIXTURE_PASS','QUOTA_AFTER','RPC_QUOTA_AFTER_UNCHANGED_PASS','RPC_AFTER_IDENTITY_PASS','ACP_INITIALIZE_PASS'}<=seen,'AUTH_QUOTA_MARKERS_MISSING')",PENDING_SEMANTIC_MAPPING
+HOST,1486,check,"check({'STAGE_CLEANUP_PASS before','STAGE_CLEANUP_PASS setup','STAGE_CLEANUP_PASS after'}<=seen,'STAGE_CLEANUP_EVIDENCE_MISSING')",PENDING_SEMANTIC_MAPPING
+HOST,1487,check,"check(not x['State']['Running'] and x['State']['ExitCode']==0,'AGENT_STATE_INVALID')",PENDING_SEMANTIC_MAPPING
+HOST,1511,check,"check(dual_snapshot(proxy)==snap,'CONTROL_DIAGNOSTIC_UNSTABLE')",PENDING_SEMANTIC_MAPPING
+HOST,1524,check,"check(dual_snapshot(proxy)==current,'DISCOVERY_FINAL_SNAPSHOT_CHANGED')",PENDING_SEMANTIC_MAPPING
+HOST,1529,check,"check(d('exec',proxy,'/bin/cat','/tmp/denied-detail.audit',raw=True)==detail,'DENIAL_DETAIL_CHANGED')",PENDING_SEMANTIC_MAPPING
