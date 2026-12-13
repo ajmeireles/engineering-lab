@@ -1,179 +1,124 @@
 # Local draft; publication and execution require separate PO authorizations.
-name: Lab smoke test - runner delegation v0.1.0
+name: Lab smoke test - runner delegation diagnostic v0.1.0
 "on":
   workflow_dispatch:
 permissions: {}
 jobs:
   delegation:
-    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ajmeireles/engineering-lab' && github.ref == 'refs/heads/mllm-runner-delegation-v0.1.0' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && github.repository == 'ajmeireles/engineering-lab' && github.ref == 'refs/heads/mllm-runner-delegation-diagnostic-v0.1.0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     permissions: {}
     steps:
-      - name: Synthetic UID mapping and delegated cgroup probe
+      - name: Read-only diagnostic of transient user unit
         shell: bash --noprofile --norc -e -o pipefail {0}
         run: |
           set -euo pipefail
           /usr/bin/env -i PATH=/usr/bin:/bin:/usr/sbin:/sbin HOME=/nonexistent LANG=C LC_ALL=C /usr/bin/timeout -k 5 65 /usr/bin/python3 -I -S -B - <<'PYTHON'
-          """Draft only. Synthetic probes; no image, container runtime or agent execution."""
-          import json, os, pwd, re, secrets, stat, subprocess, sys
+          """Diagnostic-only draft. One transient user unit; no namespace or cgroup writes by payload."""
+          import json, os, re, secrets, stat, subprocess, sys
           from pathlib import Path
           
           ENV = {'PATH':'/usr/bin:/bin:/usr/sbin:/sbin','HOME':'/nonexistent','LANG':'C','LC_ALL':'C'}
-          PYTHON = '/usr/bin/python3'
-          CONTROLLERS = {'cpu','memory','pids'}
-          
-          def ranges(text, user, uid):
-              out = []
-              for line in text.splitlines():
-                  f = line.split(':')
-                  if len(f) != 3 or f[0] not in (user, str(uid)):
-                      continue
-                  if not all(re.fullmatch(r'[0-9]{1,10}', x) for x in f[1:]):
-                      raise ValueError('invalid subordinate range')
-                  a, n = map(int, f[1:])
-                  if a == 0 or n <= 0 or a+n > 2**32-1:
-                      raise ValueError('invalid subordinate range')
-                  out.append((a,n))
-              return out
-          
-          def mapped(text, inner):
-              matches = []
-              for line in text.splitlines():
-                  a,b,n = map(int,line.split())
-                  if min(a,b)<0 or n<=0 or max(a+n,b+n)>2**32:
-                      raise ValueError('invalid kernel map')
-                  if a <= inner < a+n:
-                      matches.append(b+inner-a)
-              if len(matches) != 1:
-                  return None
-              return matches[0]
-          
-          def in_ranges(value, rs):
-              return value is not None and value > 0 and any(a <= value < a+n for a,n in rs)
-          
-          def map_verdict(data, uid, gid, ur, gr):
-              return (data['euid']==0 and data['egid']==0 and
-                      mapped(data['uid_map'],0)==uid and mapped(data['gid_map'],0)==gid and
-                      in_ranges(mapped(data['uid_map'],65534),ur) and in_ranges(mapped(data['gid_map'],65534),gr))
-          
-          MAP_CHILD = '''import os,json
-          from pathlib import Path
-          print(json.dumps(dict(euid=os.geteuid(),egid=os.getegid(),uid_map=Path('/proc/self/uid_map').read_text(),gid_map=Path('/proc/self/gid_map').read_text())))'''
-          
-          # Only a service created by this invocation is eligible for any write.
-          # Parent control limits are checked before enabling controllers. The empty child
-          # receives the same limits and is removed. Service-manager cleanup is separate.
-          CG_CHILD = r'''import os,sys,json,re
+          SCHEMA = 'MLLM_RUNNER_DELEGATION_DIAGNOSTIC_0.1.0'
+          STAGES = ('identity','unit_path','mount','owner','delegate_xattr','empty_parent','parent_limits','controllers','access')
+          CHILD = r'''import json, os, re, sys
           from pathlib import Path, PurePosixPath
           
-          def read(p): return p.read_text().strip()
-          def limit_ok(p):
-              quota,period=map(int,read(p/'cpu.max').split())
-              return (0<quota<=period and 0<int(read(p/'memory.max'))<=268435456 and
-                      int(read(p/'memory.swap.max'))==0 and 0<int(read(p/'pids.max'))<=64)
-          
           def main():
-              unit,uid=sys.argv[1],int(sys.argv[2])
-              assert os.geteuid()==uid and uid!=0
-              assert re.fullmatch(r'mllm-delegation-[0-9a-f]{16}\.service',unit)
-              entries=[x[3:] for x in Path('/proc/self/cgroup').read_text().splitlines() if x.startswith('0::')]
-              assert len(entries)==1
-              p=PurePosixPath(entries[0])
-              assert p.is_absolute() and '..' not in p.parts and p.parts[-2:]==(unit,'supervisor')
-              # Admit only the expected unified mount rooted at /, not arbitrary mounts.
-              matches=[]
-              for line in Path('/proc/self/mountinfo').read_text().splitlines():
-                  left,sep,right=line.partition(' - ')
-                  f=left.split()
-                  if sep and right.split()[0]=='cgroup2' and len(f)>=6 and f[3:5]==['/','/sys/fs/cgroup']:
-                      matches.append(f)
-              assert len(matches)==1
-              root=Path('/sys/fs/cgroup').joinpath(*p.parts[1:-1])
-              assert root.resolve(strict=True)==root and root.stat().st_uid==uid
-              assert os.getxattr(root,'user.delegate')==b'1'
-              assert read(root/'cgroup.procs')==''
-              assert limit_ok(root)
-              required={'cpu','memory','pids'}
-              assert required <= set(read(root/'cgroup.controllers').split())
-              before=set(read(root/'cgroup.subtree_control').split())
-              child=root/'mllm-empty-fixture'
-              assert not child.exists()
-              added=required-before
-              created=False
+              report={'schema':'MLLM_DELEGATION_CHILD_0.1.0','checks':{},'failed_stage':None,'error_kind':None}
+              stage='identity'
               try:
-                  if added:
-                      (root/'cgroup.subtree_control').write_text(' '.join('+'+x for x in sorted(added)))
-                  assert required <= set(read(root/'cgroup.subtree_control').split())
-                  child.mkdir(); created=True
-                  for name,value in [('cpu.max','100000 100000'),('memory.max','268435456'),('memory.swap.max','0'),('pids.max','64')]:
-                      (child/name).write_text(value)
-                  assert read(child/'cgroup.procs')=='' and limit_ok(child)
-              finally:
-                  if created: child.rmdir()
-                  if added:
-                      enabled=set(read(root/'cgroup.subtree_control').split()) & added
-                      if enabled:
-                          (root/'cgroup.subtree_control').write_text(' '.join('-'+x for x in sorted(enabled)))
-              assert not child.exists() and set(read(root/'cgroup.subtree_control').split())==before
-              print(json.dumps({'delegation_xattr':True,'parent_limits_verified':True,'empty_child_limits_verified':True,'child_cleanup_verified':True}))
-          
-          if __name__=='__main__':
-              try: main()
-              except Exception:
-                  print(json.dumps({'status':'BLOCKED_OR_CLEANUP_UNCONFIRMED'})); sys.exit(2)
+                  unit,uid=sys.argv[1],int(sys.argv[2])
+                  if os.geteuid()!=uid or uid==0 or not re.fullmatch(r'mllm-delegation-[0-9a-f]{16}\.service',unit): raise ValueError()
+                  report['checks'][stage]=True
+                  stage='unit_path'
+                  entries=[x[3:] for x in Path('/proc/self/cgroup').read_text().splitlines() if x.startswith('0::')]
+                  if len(entries)!=1: raise ValueError()
+                  p=PurePosixPath(entries[0])
+                  if not p.is_absolute() or '..' in p.parts or p.parts[-2:]!=(unit,'supervisor'): raise ValueError()
+                  report['checks'][stage]=True
+                  stage='mount'
+                  matches=[]
+                  for line in Path('/proc/self/mountinfo').read_text().splitlines():
+                      left,sep,right=line.partition(' - '); f=left.split()
+                      if sep and right.split() and right.split()[0]=='cgroup2' and len(f)>=6 and f[3:5]==['/','/sys/fs/cgroup']: matches.append(f)
+                  if len(matches)!=1: raise ValueError()
+                  report['checks'][stage]=True
+                  root=Path('/sys/fs/cgroup').joinpath(*p.parts[1:-1])
+                  stage='owner'
+                  if root.resolve(strict=True)!=root or root.stat().st_uid!=uid: raise ValueError()
+                  report['checks'][stage]=True
+                  # Observe independent prerequisites even if one fails. No writes.
+                  for stage in ('delegate_xattr','empty_parent','parent_limits','controllers','access'):
+                      try:
+                          if stage=='delegate_xattr': ok=os.getxattr(root,'user.delegate')==b'1'
+                          elif stage=='empty_parent': ok=(root/'cgroup.procs').read_text().strip()==''
+                          elif stage=='parent_limits':
+                              q,pd=map(int,(root/'cpu.max').read_text().split())
+                              ok=(0<q<=pd and 0<int((root/'memory.max').read_text())<=268435456 and int((root/'memory.swap.max').read_text())==0 and 0<int((root/'pids.max').read_text())<=64)
+                          elif stage=='controllers': ok={'cpu','memory','pids'}<=set((root/'cgroup.controllers').read_text().split())
+                          else: ok=os.access(root,os.W_OK|os.X_OK,effective_ids=True) and os.access(root/'cgroup.subtree_control',os.W_OK,effective_ids=True)
+                          report['checks'][stage]=bool(ok)
+                      except (OSError,ValueError): report['checks'][stage]=False
+              except (OSError,ValueError,TypeError) as e:
+                  report['checks'][stage]=False
+                  report['failed_stage']=stage
+                  report['error_kind']='OS_ERROR' if isinstance(e,OSError) else 'VALIDATION_ERROR'
+              print(json.dumps(report,sort_keys=True))
+          if __name__=='__main__': main()
           '''
           
-          def run_json(cmd, env, timeout):
-              try:
-                  cp=subprocess.run(cmd,env=env,cwd='/',stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=timeout,check=False,close_fds=True)
-                  if cp.returncode or len(cp.stdout)>16384:
-                      return None
-                  data=json.loads(cp.stdout)
-                  return data if isinstance(data,dict) else None
-              except (OSError,ValueError,subprocess.TimeoutExpired):
-                  return None
-          
-          def bus_ok(path, uid):
+          def bus_ok(path,uid):
               try:
                   d=path.parent.lstat(); s=path.lstat()
-                  return stat.S_ISDIR(d.st_mode) and d.st_uid==uid and not (d.st_mode & 0o022) and stat.S_ISSOCK(s.st_mode) and s.st_uid==uid
-              except OSError:
-                  return False
+                  return stat.S_ISDIR(d.st_mode) and d.st_uid==uid and not(d.st_mode&0o022) and stat.S_ISSOCK(s.st_mode) and s.st_uid==uid
+              except OSError: return False
+          
+          def classify(stderr):
+              s=stderr[:16384].lower()
+              for key,terms in [('UNKNOWN_PROPERTY',('unknown assignment','unknown property','unknown lvalue','unknown key')),('ACCESS_DENIED',('access denied','permission denied','operation not permitted')),('BUS_UNAVAILABLE',('failed to connect to bus','no medium found','connection refused')),('RESOURCE_UNAVAILABLE',('failed to set','resource temporarily unavailable','controller')),('UNIT_START_FAILED',('failed to start','failed to create','failed to execute','failed with result'))]:
+                  if any(t in s for t in terms): return key
+              return 'UNCLASSIFIED' if s.strip() else 'NO_STDERR'
+          
+          def validate_child(data):
+              if not isinstance(data,dict) or set(data)!={'schema','checks','failed_stage','error_kind'} or data['schema']!='MLLM_DELEGATION_CHILD_0.1.0': return None
+              c=data['checks']; f=data['failed_stage']; e=data['error_kind']
+              if not isinstance(c,dict) or not set(c)<=set(STAGES) or not all(type(v) is bool for v in c.values()): return None
+              if f is None:
+                  if e is not None or set(c)!=set(STAGES) or not all(c[x] for x in STAGES[:4]): return None
+              elif f not in STAGES[:4] or e not in ('OS_ERROR','VALIDATION_ERROR') or c.get(f) is not False or set(c)!=set(STAGES[:STAGES.index(f)+1]) or not all(c[x] for x in STAGES[:STAGES.index(f)]): return None
+              return {'checks':c,'failed_stage':f,'error_kind':e}
+          
+          def command(unit,uid):
+              return ['/usr/bin/systemd-run','--user','--wait','--pipe','--collect','--quiet','--expand-environment=no','--unit='+unit,
+                      '-p','Delegate=cpu memory pids','-p','DelegateSubgroup=supervisor','-p','CPUQuota=100%','-p','MemoryMax=268435456','-p','MemorySwapMax=0','-p','TasksMax=64','-p','RuntimeMaxSec=15s','-p','TimeoutStartSec=10s','-p','TimeoutStopSec=5s','-p','NoNewPrivileges=yes','-p','WorkingDirectory=/',
+                      '/usr/bin/env','-i',*[k+'='+v for k,v in ENV.items()],'/usr/bin/python3','-I','-S','-B','-c',CHILD,unit,str(uid)]
           
           def main():
-              result={'schema':'MLLM_RUNNER_DELEGATION_0.1.0','runtime_authorized':False,'mapping':'BLOCKED','delegation':'BLOCKED','user_bus_present':False,'transient_unit_attempted':False,'namespace_attempted':False}
-              uid,gid=os.geteuid(),os.getegid()
-              if dict(os.environ)!=ENV or uid==0 or os.getuid()!=uid or os.getgid()!=gid:
+              result={'schema':SCHEMA,'runtime_authorized':False,'namespace_attempted':False,'cgroup_file_writes_attempted':False,'transient_unit_attempted':False,'status':'BLOCKED_ENV'}
+              uid=os.geteuid()
+              if dict(os.environ)!=ENV or uid==0 or uid!=os.getuid() or os.getegid()!=os.getgid():
                   print(json.dumps(result)); return 2
+              bus=Path('/run/user')/str(uid)/'bus'
+              if not bus_ok(bus,uid):
+                  result['status']='BLOCKED_BUS'; print(json.dumps(result)); return 2
+              unit='mllm-delegation-'+secrets.token_hex(8)+'.service'
+              env=dict(ENV,XDG_RUNTIME_DIR=str(bus.parent),DBUS_SESSION_BUS_ADDRESS='unix:path='+str(bus))
+              result['transient_unit_attempted']=True
               try:
-                  user=pwd.getpwuid(uid).pw_name
-                  ur=ranges(Path('/etc/subuid').read_text(),user,uid)
-                  gr=ranges(Path('/etc/subgid').read_text(),user,uid)
-                  if any(n>=65536 for _,n in ur) and any(n>=65536 for _,n in gr):
-                      result['namespace_attempted']=True
-                      data=run_json(['/usr/bin/unshare','--user','--map-auto','--map-root-user',PYTHON,'-I','-S','-B','-c',MAP_CHILD],ENV,10)
-                      if data and map_verdict(data,uid,gid,ur,gr): result['mapping']='PASS'
-              except (OSError,KeyError,ValueError,TypeError):
-                  pass
-              # Do not request further authority if the first prerequisite failed.
-              if result['mapping']=='PASS':
-                  bus=Path('/run/user')/str(uid)/'bus'
-                  result['user_bus_present']=bus_ok(bus,uid)
-                  if result['user_bus_present']:
-                      env=dict(ENV,XDG_RUNTIME_DIR=str(bus.parent),DBUS_SESSION_BUS_ADDRESS='unix:path='+str(bus))
-                      unit='mllm-delegation-'+secrets.token_hex(8)+'.service'
-                      cmd=['/usr/bin/systemd-run','--user','--wait','--pipe','--collect','--quiet','--expand-environment=no','--unit='+unit,
-                           '-p','Delegate=cpu memory pids','-p','DelegateSubgroup=supervisor','-p','CPUQuota=100%','-p','MemoryMax=268435456','-p','MemorySwapMax=0','-p','TasksMax=64',
-                           '-p','RuntimeMaxSec=15s','-p','TimeoutStartSec=10s','-p','TimeoutStopSec=5s','-p','NoNewPrivileges=yes','-p','WorkingDirectory=/',
-                           '/usr/bin/env','-i',*[k+'='+v for k,v in ENV.items()],PYTHON,'-I','-S','-B','-c',CG_CHILD,unit,str(uid)]
-                      result['transient_unit_attempted']=True
-                      data=run_json(cmd,env,35)
-                      expected={'delegation_xattr':True,'parent_limits_verified':True,'empty_child_limits_verified':True,'child_cleanup_verified':True}
-                      if data==expected:
-                          result['delegation']='PASS'
-              result['status']='SYNTHETIC_PROBES_PASS' if result['mapping']==result['delegation']=='PASS' else 'BLOCKED_OR_INCOMPLETE'
-              print(json.dumps(result,sort_keys=True)); return 0 if result['status']=='SYNTHETIC_PROBES_PASS' else 2
-          
+                  cp=subprocess.run(command(unit,uid),env=env,cwd='/',stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.PIPE,timeout=35,check=False,close_fds=True)
+                  result['returncode']=cp.returncode
+                  result['stderr_category']=classify(cp.stderr.decode('utf-8','replace'))
+                  child=None
+                  if len(cp.stdout)<=16384:
+                      try: child=validate_child(json.loads(cp.stdout))
+                      except (ValueError,UnicodeError): pass
+                  result['child_report']=child
+                  result['status']='DIAGNOSTIC_COMPLETE' if cp.returncode==0 and child is not None else 'BLOCKED_UNIT_OR_REPORT'
+              except subprocess.TimeoutExpired: result['status']='BLOCKED_TIMEOUT_CLEANUP_UNCONFIRMED'
+              except OSError: result['status']='BLOCKED_SYSTEMD_EXEC'
+              # No raw stderr/stdout, no paths, no unit names or credentials in logs.
+              print(json.dumps(result,sort_keys=True)); return 0 if result['status']=='DIAGNOSTIC_COMPLETE' else 2
           if __name__=='__main__': sys.exit(main())
           PYTHON
