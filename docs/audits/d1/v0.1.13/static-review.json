@@ -1,0 +1,26 @@
+{
+  "scope": "static source inspection and integrity only; no candidate import or execution",
+  "checks": {
+    "prior_manifest_17_exact": true,
+    "all_prior_payload_bytes_preserved": true,
+    "prior_manifest_preserved": true,
+    "previous_zip_exact": true,
+    "syntax_compile_only": true,
+    "all_five_modules_compile_only": true,
+    "new_import_allowlist": true,
+    "no_top_level_dispatch": true,
+    "os_calls_exact_readonly": true,
+    "fcntl_calls_getfl_only": true,
+    "no_write_open_exec_calls": true,
+    "bounded_capture_constants": true,
+    "exact_existing_parser_reuse": true,
+    "no_observation_construction_or_flag_injection": true,
+    "receipt_authority_flags_false": true,
+    "receipt_blocked_literal": true,
+    "raw_schema_matches_existing_dataclasses": true,
+    "normative_rows_preserved": true,
+    "historical_and_semantic_counts_preserved": true,
+    "no_pyc_artifacts": true
+  },
+  "limitations": "not behavioral tests, source authentication, completeness of OS integration or runtime safety proof"
+}

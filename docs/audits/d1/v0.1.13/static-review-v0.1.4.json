@@ -1,0 +1,15 @@
+{
+  "checks": {
+    "prior_zip_exact": true,
+    "prior_manifest_28": true,
+    "all_eight_compile_only": true,
+    "both_disabled": true,
+    "worker_pin": true,
+    "fixed_sources": true,
+    "no_worker_spawn": true,
+    "fixed_command": true,
+    "context_no_authority": true,
+    "no_bytecode": true
+  },
+  "limitations": "Static syntax and selected literal/integrity inspection only, no candidate import, execution, behavioral or operational tests."
+}

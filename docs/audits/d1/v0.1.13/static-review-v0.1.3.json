@@ -1,0 +1,14 @@
+{
+  "scope": "static only; no import or execution",
+  "checks": {
+    "prior_files_identical": true,
+    "six_modules_compile_only": true,
+    "no_native_imports": true,
+    "no_native_effect_calls": true,
+    "no_legacy_acquisition_call": true,
+    "all_boundary_returns_blocked": true,
+    "findings_eight_open": true,
+    "baseline_preserved": true
+  },
+  "limitations": "not behavioral tests, source authentication or operational qualification"
+}

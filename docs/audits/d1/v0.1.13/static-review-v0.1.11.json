@@ -1,0 +1,12 @@
+{
+  "checks": {
+    "predecessor_zip": true,
+    "predecessor_manifest": true,
+    "predecessor_bytes": true,
+    "compile_only": true,
+    "inactive_literal": true,
+    "no_direct_spawn_or_activation": true,
+    "guard_first": true
+  },
+  "limitations": "Selected static inspections; no import, execution, or behavioural verification."
+}
