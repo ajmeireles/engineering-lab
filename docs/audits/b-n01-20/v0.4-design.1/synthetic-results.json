@@ -1,0 +1,148 @@
+{
+  "scope": "pure in-memory predicates only",
+  "total": 28,
+  "passed": 28,
+  "cases": [
+    {
+      "case": "valid",
+      "expected_acceptance": true,
+      "result": "PASS"
+    },
+    {
+      "case": "duplicate",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "unknown_key",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "missing_key",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "wrong_unit",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "timeout",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "signal_code",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "nonzero_status",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "active",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "empty",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "malformed",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "invalid_ascii",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "launcher_timeout",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "manager_failure",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "manager_stderr",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "payload_stderr",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "bad_output",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "duplicate_output",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "equal_netns",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "bad_netns",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "missing_reference",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "wrong_identity",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "cleanup_failed",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "operation_failed",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "both_failed",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "interrupted",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "boolean_rc",
+      "expected_acceptance": false,
+      "result": "PASS"
+    },
+    {
+      "case": "canary_failed",
+      "expected_acceptance": false,
+      "result": "PASS"
+    }
+  ],
+  "probe_executed": false
+}
