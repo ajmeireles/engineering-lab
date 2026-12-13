@@ -1,18 +1,40 @@
-name: Lab smoke test
+name: B-N01-20 cloud inventory only
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
 permissions: {}
 jobs:
-  smoke:
-    name: Synthetic smoke check
+  inventory:
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
-      - name: Check deterministic arithmetic
+      - name: Inventory existing platform, no candidate
         shell: bash
         run: |
           set -euo pipefail
-          test "$((2 + 3))" -eq 5
-          printf '%s\n' 'Synthetic smoke check passed.'
+          printf 'SCOPE=INVENTORY_ONLY\n'
+          printf 'RUN=%s ATTEMPT=%s COMMIT=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
+          printf 'RUNNER_IMAGE=%s VERSION=%s ARCH=%s\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}" "${RUNNER_ARCH:-unknown}"
+          uname -srmo
+          for tool in /usr/bin/python3 /usr/bin/bwrap /usr/bin/systemd-run /usr/bin/unshare /usr/bin/docker /usr/bin/runc /usr/bin/timeout; do
+            if test -x "$tool"; then
+              printf 'EXISTING_TOOL '; sha256sum "$(readlink -f "$tool")"
+            else
+              printf 'TOOL_NOT_FOUND %s\n' "$tool"
+            fi
+          done
+          dpkg-query -W -f='${Package} ${Version} ${Architecture}\n' python3 python3.12 libseccomp2 systemd bubblewrap util-linux docker-ce runc 2>/dev/null || true
+          if test -x /usr/bin/python3; then
+            /usr/bin/python3 -I -S -B -c 'import sys; print("PYTHON_VERSION", sys.version); print("PYTHON_PATH", repr(sys.path)); print("PYTHON_FLAGS", sys.flags)'
+          fi
+          awk '/^(NoNewPrivs|Seccomp|Seccomp_filters|CapEff):/ {print}' /proc/self/status
+          printf 'CGROUP_FS='; stat -fc '%T' /sys/fs/cgroup
+          if test -x /usr/bin/docker && test -S /var/run/docker.sock; then
+            if timeout 5s /usr/bin/docker image inspect --format '{{.Id}} {{.Os}} {{.Architecture}}' 'docker.io/library/python@sha256:6bc28f6cfba85a85d34966da658f646347947ed5b8d39bfc66360dc7c4ea19fd' 2>/dev/null; then
+              printf 'HISTORICAL_IMAGE_PRESENT_NOT_ADMITTED\n'
+            else
+              printf 'HISTORICAL_IMAGE_NOT_CONFIRMED\n'
+            fi
+          else
+            printf 'DOCKER_LOCAL_INVENTORY_UNAVAILABLE\n'
+          fi
+          printf 'CANDIDATE_IMPORTED=NO\nCANDIDATE_EXECUTED=NO\nISOLATION_QUALIFIED=NO\nB_N01_20=BLOCKED\nINVENTORY_ONLY_COMPLETE\n'
